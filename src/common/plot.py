@@ -13,6 +13,7 @@ import seaborn as sns
 import sys; sys.path.append('..')
 from common.settings_parameters import p5_names_latex, p8_names_latex, p5_limits, p8_limits
 from common.utils import utils_compute_mse, utils_compute_dtw, utils_get_current_timestamp
+from common.utils import utils_make_sample_id
 
 
 # -----------------------------------------------------------------
@@ -39,8 +40,8 @@ def plot_loss_function(lf1, lf2, lf3, epoch, lr,
 
     if gan:
         ax.plot(lf1, lw=1.5, c='orange', label='Generator')
-        ax.plot(lf2, lw=1.5, c='teal', label='Discriminator\_real')
-        ax.plot(lf3, lw=1.5, c='red', label='Discriminator\_fake')
+        ax.plot(lf2, lw=1.5, c='teal', label=r'Discriminator\_real')
+        ax.plot(lf3, lw=1.5, c='red', label=r'Discriminator\_fake')
     else:
         ax.plot(lf1, lw=1.5, c='red', label='Training')
         ax.plot(lf2, lw=1.5, c='blue', label='Validation')
@@ -187,8 +188,8 @@ def plot_profile_single(profile_true, profile_inferred, n_epoch, output_dir,
             name = '$' + param_names[j]
             a = a + name + ' = ' + str(value) + '$'
             if j == 2:
-                a += '$\mathrm{Myr}$'
-            a += '\, \, \, '
+                a += r'$\mathrm{Myr}$'
+            a += r'\, \, \, '
 
     fig.suptitle(a, fontsize=font_size_title, y=0.98)
 
@@ -207,90 +208,19 @@ def plot_profile_single(profile_true, profile_inferred, n_epoch, output_dir,
 
 
 # -----------------------------------------------------------------
-# Updated plot for single profile comparison (ground truth vs inferred)
-# -----------------------------------------------------------------
-# def plot_profile_single_new(profile_true, profile_inferred, n_epoch, output_dir,
-#                             profile_type, prefix, sample_id, parameter_filename,
-#                             file_type='pdf', parameters=None, model_id=''):
+# Plot a single profile comparison (ground truth vs inferred), paper style
 #
-#     # font settings
-#     rc('font', family='serif', size=20)
-#     rc('text', usetex=True)
-#
-#     # Helper for y-axis label based on profile type
-#     def get_label_Y(ptype):
-#         if ptype == 'H':
-#             return r'$\log_{10}(x_{\mathrm{H_{II}}})$'
-#         elif ptype == 'T':
-#             return r'$\log_{10}(T_{\mathrm{kin}}/\mathrm{K})$'
-#         elif ptype == 'He_II':
-#             return r'$\log_{10}(x_{He_{II}})$'
-#         elif ptype == 'He_III':
-#             return r'$\log_{10}(x_{He_{III}})$'
-#         else:
-#             return r'Physical Unit'
-#
-#     # Check if profiles are 2D arrays, if so, we add a dummy dimension
-#     if len(profile_true.shape) != 2:
-#         profile_true = profile_true[np.newaxis, :]
-#     if len(profile_inferred.shape) != 2:
-#         profile_inferred = profile_inferred[np.newaxis, :]
-#
-#     # Create a single-axes figure (absolute error subplot removed)
-#     fig, ax = plt.subplots(figsize=(8, 6))
-#     ax.set_position([0.14, 0.12, 0.8, 0.8])
-#
-#     # Compute error metrics (round to 2 decimals)
-#     mse = utils_compute_mse(profile_true[0], profile_inferred[0])
-#     dtw = utils_compute_dtw(profile_true[0], profile_inferred[0])
-#
-#     # Plot ground truth and inferred profiles with thicker lines
-#     ax.plot(profile_true[0], color='green', lw=2.5, label='Ground truth')
-#     ax.plot(profile_inferred[0], color='orange', lw=2.0, label='Inference')
-#     ax.plot([], [], alpha=.0, label='MSE:\,\,  %0.3e \n DTW: %0.3e' % (mse, dtw))
-#
-#     # Set fixed y-axis limits for specific profile types
-#     if profile_type == 'H':
-#         ax.set_ylim(-6, 0.5)
-#     elif profile_type == 'T':
-#         ax.set_ylim(0, 10)
-#     # (For other types, the limits remain automatic.)
-#
-#     ax.set_xlabel(r'Radius $\mathrm{[kpc]}$', fontsize=20)
-#     ax.set_ylabel(get_label_Y(profile_type), fontsize=20, labelpad=10)
-#
-#     ax.grid(which='major', color='#999999', linestyle='-', linewidth='0.4', alpha=0.4)
-#
-#     # Improve legend readability (increase font size)
-#     ax.legend(loc='best', frameon=False, fontsize=20)
-#
-#     # Title includes the Sample ID and the error metrics
-#     ax.set_title(f"Sample ID: {model_id[0]} {model_id[2]} {sample_id}", fontsize=20)
-#
-#     # Construct file name and save the plot
-#     file_name = f'x_old_{profile_type}_{prefix}_profile_epoch_{n_epoch}_ID_{sample_id}.' + file_type
-#     # file_name = file_name.replace('.', '_') + file_type
-#     output_path = os.path.join(output_dir, file_name)
-#     fig.savefig(output_path)
-#     plt.close(fig)
-#     print(f'Saved plot to: {output_path}')
-#
-#     # Write parameters to an ASCII file (for later table generation or appendix)
-#     if parameters is not None:
-#         ascii_file = os.path.join(output_dir, parameter_filename)
-#         # Format parameters by rounding them to 2 decimals and separating with tabs
-#         param_str = f"{sample_id}," + ",".join(str(p) for p in parameters) + "\n"
-#         with open(ascii_file, 'a') as f:
-#             f.write(param_str)
-
-
-# -----------------------------------------------------------------
-#  Plot Inference profiles generated using inference.py
+# Single profile types ('H', 'T', 'He_II', 'He_III') produce a one panel
+# figure, the coupled models ('C') produce a 2x2 panel figure, one panel per
+# tracked physical quantity. The input parameters are not shown in the figure;
+# instead the sample is labelled with an ID and the parameters are appended to
+# an ASCII file, from which analysis.csv_to_latex_table() builds the parameter
+# tables for the paper appendix.
 # -----------------------------------------------------------------
 def plot_profile_single_new(profile_true, profile_inferred, n_epoch, output_dir,
-                        profile_type, prefix, profile_order=('H', 'T', 'He_II', 'He_III'),
-                        file_type='pdf', parameters=None, add_errors=True, sample_id='',
-                        parameter_filename='', model_id=''):
+                            profile_type, prefix, profile_order=('H', 'T', 'He_II', 'He_III'),
+                            file_type='pdf', parameters=None, add_errors=True, sample_index=None,
+                            parameter_filename='', model_name=''):
 
     def get_label_Y(profile_type):
         if profile_type == 'H':
@@ -324,6 +254,10 @@ def plot_profile_single_new(profile_true, profile_inferred, n_epoch, output_dir,
         profile_inferred = profile_inferred[np.newaxis, :]
 
     num_plots = profile_true.shape[0]
+
+    # Sample ID shared by the figure title, the file name, and the parameter
+    # table in the appendix. See utils_make_sample_id() to change the format.
+    sample_id = utils_make_sample_id(model_name, profile_type, sample_index)
 
     # Font settings - improved readability
     rc('font', family='serif', size=20)
@@ -375,7 +309,7 @@ def plot_profile_single_new(profile_true, profile_inferred, n_epoch, output_dir,
         dtw = utils_compute_dtw(profile_true[i], profile_inferred[i])
 
         if add_errors:
-            ax.plot([], [], alpha=.0, label='MSE:\; %8.3e\nDTW: %8.3e' % (mse, dtw))
+            ax.plot([], [], alpha=.0, label='MSE: %.2e\nDTW: %.2e' % (mse, dtw))
 
         # Set consistent y-axis limits
         ylims = get_ylims(current_profile_type)
@@ -393,47 +327,44 @@ def plot_profile_single_new(profile_true, profile_inferred, n_epoch, output_dir,
         # Legend
         ax.legend(loc='best', frameon=False, fontsize=font_size_legends)
 
-        # Title with only ID information (no parameters)
-        if model_id and sample_id:
-            # Handle case where model_id might be a list or string
-            if isinstance(model_id, (list, tuple)):
-                model_str = " - ".join(str(x) for x in model_id)
-            else:
-                model_str = str(model_id)
-            title_text = f"Sample ID: {model_str} - {sample_id}"
-        elif sample_id:
-            title_text = f"Sample ID: {sample_id}"
-        else:
-            title_text = f"Epoch {n_epoch}"
+    # Title carries the sample ID only, the parameters live in the appendix
+    # table. The underscore has to be escaped because usetex is enabled.
+    title_text = 'Sample ID: %s' % sample_id.replace('_', r'\_')
 
     if is_combined:
         fig.suptitle(title_text, fontsize=font_size_title, y=0.95)
     else:
         ax.set_title(title_text, fontsize=font_size_title, pad=20)
 
-    # Generate filename
-    if is_combined:
-        mse_total = utils_compute_mse(profile_true, profile_inferred)
-        log_mse = np.log10(mse_total + 1.0e-11)
-        file_name = f'{profile_type}_{prefix}_profile_epoch_{n_epoch}_ID_{sample_id}_logMSE_{log_mse:.4e}'.replace('.',
-                                                                                                                   '_')
-    else:
-        file_name = f'{profile_type}_{prefix}_profile_epoch_{n_epoch}_ID_{sample_id}'
-
-    file_name += '.' + file_type
+    # The file name is the sample ID, so that figures, the ASCII parameter
+    # dump, and the appendix table all refer to a sample by the same name.
+    file_name = '%s.%s' % (sample_id, file_type)
 
     # Save plot
     output_path = os.path.join(output_dir, file_name)
     plt.savefig(output_path, dpi=300, bbox_inches='tight')
     plt.close('all')
-    print(f'Saved plot to: {output_path}')
+    print('Saved plot to: %s' % output_path)
 
-    # Write parameters to ASCII file if provided
+    # Append parameters to the ASCII file the appendix tables are built from
     if parameters is not None and parameter_filename:
         ascii_file = os.path.join(output_dir, parameter_filename)
-        param_str = f"{sample_id}," + ",".join(str(p) for p in parameters) + "\n"
+        param_str = '%s, ' % sample_id + ', '.join('%.6g' % p for p in parameters) + '\n'
         with open(ascii_file, 'a') as f:
             f.write(param_str)
+
+
+# -----------------------------------------------------------------
+#  Fixed y-axis limits, shared by the inference plots and
+#  plot_profile_single_new, so every profile figure in the papers uses
+#  the same ranges.
+# -----------------------------------------------------------------
+def get_profile_ylims(profile_type):
+    if profile_type in ('H', 'He_II', 'He_III'):
+        return (-6, 0.5)
+    elif profile_type == 'T':
+        return (0, 10)
+    return None
 
 
 # -----------------------------------------------------------------
@@ -456,10 +387,13 @@ def plot_inference_profiles(profiles, profile_type, parameters, output_dir='./',
               'CMLP': '#E69F00',
               'CLSTM': '#64D500'}
 
-    fig, ax = plt.subplots(figsize=(11, 10))
-    plt.subplots_adjust(top=0.82)
-    if np.max(profiles) < 1 and np.abs(np.min(profiles)) < 1:
-        ax.set_ylim(-5, 5)
+    fig, ax = plt.subplots(figsize=(11, 8))
+
+    # Fixed range per profile type. The parameters are no longer written into
+    # the figure; they belong in the caption or in the appendix table.
+    ylims = get_profile_ylims(profile_type)
+    if ylims is not None:
+        ax.set_ylim(ylims)
 
     def get_label_Y(profile_type):
         if profile_type == 'H':
@@ -478,30 +412,9 @@ def plot_inference_profiles(profiles, profile_type, parameters, output_dir='./',
         profiles = profiles[np.newaxis, :]
 
     print('Producing Inference profile plot:')
-    
-    if len(parameters) == 5:
-        param_names = p5_names_latex
-    else:
-        param_names = p8_names_latex
-
-    if parameters is not None and len(parameters) > 0:
-        a = ''
-        for j in range(len(param_names)):
-            # add line break after every 3 parameters are added
-            if j != 0 and j % 3 == 0:
-                a += '\n'
-            # append the parameter with its name and value to title string
-            value = parameters[j]
-            name = '$' + param_names[j]
-            a = a + name + ' = ' + str(value) + '$'
-            if j == 2:
-                a += '$\mathrm{Myr}$'
-            a += '\, \, \, '
 
     rc('font', family='serif')
     rc('text', usetex=True)
-
-    fig.suptitle(a, fontsize=font_size_title, y=0.98)
 
     ax.set_xlabel(r'Radius $\mathrm{[kpc]}$', fontsize=font_size_x_y, labelpad=10)
     ax.set_ylabel(get_label_Y(profile_type), fontsize=font_size_x_y, labelpad=10)
@@ -518,125 +431,6 @@ def plot_inference_profiles(profiles, profile_type, parameters, output_dir='./',
             ax.plot(profiles[i], c=color, label=labels[i])
             
     ax.legend(loc='best', frameon=False, prop={'size': font_size_legends})
-    if prefix is None:
-        timestamp = utils_get_current_timestamp()
-        path = os.path.join(output_dir, '%s_inference_profile_%s.%s' % (profile_type, timestamp, file_type))
-    else:
-        path = os.path.join(output_dir, '%s_inference_profile_%s.%s' % (profile_type, prefix, file_type))
-
-    fig.savefig(path)
-    print('Saved plot to:\t%s' % path)
-
-
-# -----------------------------------------------------------------
-#  Plot Inference profiles generated using inference.py
-# -----------------------------------------------------------------
-def plot_inference_time_evolution(profiles, profile_type, parameters, output_dir='./',
-                                  labels=('Simulation', 'MLP', 'CVAE', 'CGAN', 'LSTM', 'CMLP', 'CLSTM'),
-                                  file_type='pdf', prefix=None):
-
-    def get_label_Y(profile_type):
-        if profile_type == 'H':
-            return r'$\log_{10}(x_{H_{II}}) $'
-        elif profile_type == 'T':
-            return r'$\log_{10}(T_{\mathrm{kin}}/\mathrm{K}) $'
-        elif profile_type == 'He_II':
-            return r'$\log_{10}(x_{He_{II}}) $'
-        elif profile_type == 'He_III':
-            return r'$\log_{10}(x_{He_{III}}) $'
-        else:
-            return r'Physical Unit'
-
-    # default font size for the plot    
-    font_size_title = 26
-    font_size_ticks = 26
-    font_size_legends = 22
-    font_size_x_y = 32
-    colors = {'Simulation': '#00000080',
-              'MLP': '#D81B60',
-              'CVAE': '#0072B2',
-              'CGAN': '#F0E442',
-              'LSTM': '#19D4A1',
-              'CMLP': '#E69F00',
-              'CLSTM': '#64D500'}
-    
-    is_simulation_known = 'Simulation' in labels
-    if is_simulation_known:
-        start = 1
-        num_plots = len(labels) - 1
-    else:
-        start = 0
-        num_plots = len(labels)
-    
-    # compute size of grid i.e. rows and columns to fit all the plots
-    columns = 2
-    rows = int(np.ceil(num_plots / columns))
-            
-    # -----------------------------------------------------------------
-    # figure setup
-    # -----------------------------------------------------------------
-    fig, ax = plt.subplots(nrows=rows, ncols=columns, sharex=True, sharey=True, figsize=(11, 13))
-    plt.subplots_adjust(top=0.86)
-    plt.subplots_adjust(wspace=0, hspace=0)
-    
-    print('Producing Inference time evolution plot:')
-
-    if np.max(profiles) < 1 and np.abs(np.min(profiles)) < 1:
-        ax.set_ylim(-5, 5)
-    
-    if np.shape(parameters)[2] == 5:
-        param_names = p5_names_latex
-    else:
-        param_names = p8_names_latex
-
-    # only time differs in different parameters. append all other parameters 
-    # that are constant across all profiles to the title     
-    parameter = parameters[0][0]
-    if parameter is not None:
-        a = ''
-        for j in range(len(param_names)):
-            if param_names[j] == 't_{\mathrm{source}}':
-                continue
-            # add line break after every 3 parameters are added
-            if j != 0 and j % 3 == 0:
-                a += '\n'
-            # append the parameter with its name and value to title string
-            value = parameter[j]
-            name = '$' + param_names[j]
-            a = a + name + ' = ' + str(value) + '$'
-            if j == 2:
-                a += '$\mathrm{Myr}$'
-            a += '\, \, \, '
-
-    rc('font', family='serif')
-    rc('text', usetex=True)
-
-    fig.suptitle(a, fontsize=font_size_title, y=0.98)
-    for r, row in enumerate(ax):
-        for c, ax0 in enumerate(row):
-            ax0.plot([], c=colors[labels[start]], label=labels[start])
-            ax0.plot([], c=colors[labels[0]], label=labels[0])
-
-            for i in range(np.shape(profiles)[0]):
-                
-                if labels[start] in colors.keys():
-                    ax0.plot(profiles[i][start], c=colors[labels[start]])
-                else:
-                    color = "#"+''.join([random.choice('0123456789ABCDEF') for j in range(6)])
-                    ax0.plot(profiles[i][start], c=colors[labels[start]])
-
-                if is_simulation_known:
-                    ax0.plot(profiles[i][0], c=colors[labels[0]])
-            
-            start += 1
-            ax0.minorticks_on()
-            ax0.tick_params(axis='both', which='both', right=True, top=True, labelsize=font_size_ticks)
-            ax0.legend(loc='best', frameon=False, prop={'size': font_size_legends})
-            ax0.grid(which='major', color='#999999', linestyle='-', linewidth='0.4', alpha=0.4)
-
-    fig.text(0.5, 0.04, r'Radius $\mathrm{[kpc]}$', ha='center', fontsize=font_size_x_y)
-    fig.text(0.02, 0.5, get_label_Y(profile_type), va='center', rotation='vertical', fontsize=font_size_x_y)
-            
     if prefix is None:
         timestamp = utils_get_current_timestamp()
         path = os.path.join(output_dir, '%s_inference_profile_%s.%s' % (profile_type, timestamp, file_type))
@@ -693,43 +487,20 @@ def plot_inference_time_evolution(profiles, profile_type, parameters, output_dir
     # -----------------------------------------------------------------
     # figure setup
     # -----------------------------------------------------------------
-    fig, ax = plt.subplots(nrows=rows, ncols=columns, sharex=True, sharey=True, figsize=(11, 13))
-    plt.subplots_adjust(top=0.86)
+    fig, ax = plt.subplots(nrows=rows, ncols=columns, sharex=True, sharey=True, figsize=(11, 11))
     plt.subplots_adjust(wspace=0, hspace=0)
 
     print('Producing Inference time evolution plot:')
 
-    if np.max(profiles) < 1 and np.abs(np.min(profiles)) < 1:
-        ax.set_ylim(-5, 5)
-
-    if np.shape(parameters)[2] == 5:
-        param_names = p5_names_latex
-    else:
-        param_names = p8_names_latex
-
-    # only time differs in different parameters. append all other parameters
-    # that are constant across all profiles to the title
-    parameter = parameters[0][0]
-    if parameter is not None:
-        a = ''
-        for j in range(len(param_names)):
-            if param_names[j] == 't_{\mathrm{source}}':
-                continue
-            # add line break after every 3 parameters are added
-            if j != 0 and j % 3 == 0:
-                a += '\n'
-            # append the parameter with its name and value to title string
-            value = parameter[j]
-            name = '$' + param_names[j]
-            a = a + name + ' = ' + str(value) + '$'
-            if j == 2:
-                a += '$\mathrm{Myr}$'
-            a += '\, \, \, '
+    # Fixed range per profile type. The parameters are no longer written into
+    # the figure; they belong in the caption or in the appendix table.
+    ylims = get_profile_ylims(profile_type)
+    if ylims is not None:
+        ax[0][0].set_ylim(ylims)
 
     rc('font', family='serif')
     rc('text', usetex=True)
 
-    fig.suptitle(a, fontsize=font_size_title, y=0.98)
     for r, row in enumerate(ax):
         for c, ax0 in enumerate(row):
             ax0.plot([], c=colors[labels[start]], label=labels[start])
@@ -780,13 +551,14 @@ def plot_parameter_space_mse(parameters, profiles_true, profiles_gen, profile_ty
     n_parameters = np.shape(parameters)[1]
     N = n_parameters
 
+    # copy: these module-level lists must not be mutated, a second call in the
+    # same process would otherwise wrap the names in '$' twice
     if N == 5:
-        p_labels = p5_names_latex
+        p_labels = list(p5_names_latex)
     else:
-        p_labels = p8_names_latex
+        p_labels = list(p8_names_latex)
 
-    for i, label in enumerate(p_labels):
-        p_labels[i] = '$' + label + '$'
+    p_labels = ['$' + label + '$' for label in p_labels]
 
     # -----------------------------------------------------------------
     # add padding to limits
@@ -972,7 +744,7 @@ def plot_error_density_mse(profiles_true, profiles_gen,
             profile_prefix = config.profile_type
 
         if add_title:
-            title_string = "%s -- %s -- %s" % (config.model, config.loss_type, profile_prefix.replace('_', '\_'))
+            title_string = "%s -- %s -- %s" % (config.model, config.loss_type, profile_prefix.replace('_', r'\_'))
             f.suptitle(title_string, fontsize=25, y=0.95)
 
         path = os.path.join(output_dir, '%s_frequency_density_mse_%d_epochs.%s' % (profile_prefix, n_epoch, file_type))
@@ -984,3 +756,169 @@ def plot_error_density_mse(profiles_true, profiles_gen,
 
 
 
+
+
+# -----------------------------------------------------------------
+#  Combined inference test runs (paper 1, Table 4)
+#
+#  Replaces the two separate figures produced by
+#  paper_data/MLP1_inference_paper1/create_comparison_plot.py, putting all four
+#  runs of Table 4 into one figure. Two layouts:
+#
+#    '2x2'  rows are the quantity, columns are the run group, so each column
+#           keeps its own radial range and run (4) is not squashed.
+#    '4x1'  four stacked panels on one radial range, panels butted together.
+#           This is the layout originally requested; it costs run (4) about
+#           half of the width its five snapshots occupy in the 2x2.
+#
+#  Style follows plot_profile_single_new(): ground truth in green drawn thick,
+#  inference in orange drawn thinner on top, so agreement reads as an orange
+#  line with a green fringe.
+# -----------------------------------------------------------------
+
+# radial and vertical ranges, as in the published figures
+TEST_RUN_XLIM_123 = (-15, 1250)
+TEST_RUN_XLIM_4 = (-5, 312)
+TEST_RUN_YLIM_H123 = (-7.0, 0.2)
+TEST_RUN_YLIM_T123 = (0.0, 10.5)
+TEST_RUN_YLIM_H4 = (-5.5, 0.1)
+TEST_RUN_YLIM_T4 = (1.5, 7.0)
+
+# run identifiers, in axes fractions, carried over from the published figures
+TEST_RUN_LABELS_H = {3: (0.088, 0.245), 1: (0.135, 0.56), 2: (0.655, 0.87)}
+TEST_RUN_LABELS_T = {3: (0.088, 0.115), 1: (0.230, 0.26), 2: (0.545, 0.55)}
+
+
+def _test_run_panel(ax, sim, inf, lw_gt, lw_inf, font_size_ticks):
+    """Draw one panel: every ground-truth profile, then every inferred one."""
+    epsilon = 1e-23
+    for i in range(sim.shape[0]):
+        ax.plot(np.log10(sim[i] + epsilon), color='green', linewidth=lw_gt,
+                label='Ground truth' if i == 0 else None, zorder=2)
+        ax.plot(inf[i], color='orange', linewidth=lw_inf,
+                label='Inference' if i == 0 else None, zorder=3)
+    ax.tick_params(axis='both', which='both', right=True, top=True,
+                   direction='in', labelsize=font_size_ticks)
+    ax.grid(which='major', color='#999999', linestyle='-', linewidth='0.4', alpha=0.4)
+    ax.minorticks_on()
+
+
+def plot_inference_test_runs(sim_123_H, inf_123_H, sim_123_T, inf_123_T,
+                             sim_4_H, inf_4_H, sim_4_T, inf_4_T,
+                             output_dir='./',
+                             layout='2x2',
+                             width=3.54,
+                             aspect=1.05,
+                             font_size=6.5,
+                             line_width=0.8,
+                             file_type='pdf'):
+    """
+    Combined comparison figure for the inference test runs of paper 1, Table 4.
+
+    sim_* are STARDUST profiles in linear units, inf_* are the network outputs,
+    already log10. The *_123 arrays hold runs (1), (2) and (3) at a fixed source
+    age; the *_4 arrays hold the five snapshots of run (4).
+
+    width is the final figure width in inches: 3.54 for one column, 7.2 for two.
+    Type and rules are absolute, so include the figure at its natural size
+    rather than scaling it with \\includegraphics.
+    """
+    from matplotlib.ticker import MultipleLocator
+
+    print('Producing combined inference test run plot (%s):' % layout)
+
+    rc('font', family='serif')
+    rc('text', usetex=True)
+
+    y_label_H = r'$\log_{10}(x_{\mathrm{H\,II}})$'
+    y_label_T = r'$\log_{10}(T_{\mathrm{kin}}/\mathrm{K})$'
+    x_label = r'Radius $[\mathrm{kpc}]$'
+
+    fs_tick, fs_ann = font_size - 1.0, font_size - 0.5
+    lw_gt, lw_inf = line_width, line_width * 0.72
+    unit = width / 3.54
+
+    if layout == '2x2':
+        panel_w = (width - 0.95 * unit) / 2.0
+        fig_h = 2 * panel_w / aspect + 0.75 * unit
+        fig, ax = plt.subplots(2, 2, figsize=(width, fig_h))
+        (ax_H123, ax_H4), (ax_T123, ax_T4) = ax
+        fig.subplots_adjust(left=0.135, right=0.985, top=0.975, bottom=0.115,
+                            wspace=0.245, hspace=0.10)
+    else:
+        panel_h = width / aspect
+        fig_h = 4 * panel_h + 0.9 * unit
+        fig, axes = plt.subplots(4, 1, figsize=(width, fig_h))
+        ax_H123, ax_H4, ax_T123, ax_T4 = axes
+        fig.subplots_adjust(left=0.165, right=0.975, top=0.985, bottom=0.075,
+                            hspace=0.0)
+
+    _test_run_panel(ax_H123, sim_123_H, inf_123_H, lw_gt, lw_inf, fs_tick)
+    _test_run_panel(ax_H4, sim_4_H, inf_4_H, lw_gt, lw_inf, fs_tick)
+    _test_run_panel(ax_T123, sim_123_T, inf_123_T, lw_gt, lw_inf, fs_tick)
+    _test_run_panel(ax_T4, sim_4_T, inf_4_T, lw_gt, lw_inf, fs_tick)
+
+    ax_H123.set_xlim(*TEST_RUN_XLIM_123); ax_H123.set_ylim(*TEST_RUN_YLIM_H123)
+    ax_T123.set_xlim(*TEST_RUN_XLIM_123); ax_T123.set_ylim(*TEST_RUN_YLIM_T123)
+    ax_H123.set_ylabel(y_label_H, fontsize=font_size)
+    ax_T123.set_ylabel(y_label_T, fontsize=font_size)
+
+    # the stacked layout has to share one radial range; the 2x2 does not
+    xlim_4 = TEST_RUN_XLIM_123 if layout == '4x1' else TEST_RUN_XLIM_4
+    ax_H4.set_xlim(*xlim_4); ax_H4.set_ylim(*TEST_RUN_YLIM_H4)
+    ax_T4.set_xlim(*xlim_4); ax_T4.set_ylim(*TEST_RUN_YLIM_T4)
+
+    if layout == '4x1':
+        ax_H4.set_ylabel(y_label_H, fontsize=font_size)
+        ax_T4.set_ylabel(y_label_T, fontsize=font_size)
+        ax_T4.set_xlabel(x_label, fontsize=font_size, labelpad=2)
+        for axx in (ax_H123, ax_H4, ax_T123):
+            axx.tick_params(labelbottom=False)
+        # panels touch, so prune the tick that would meet the panel above
+        for axx, step in ((ax_H123, 2.0), (ax_H4, 2.0), (ax_T123, 2.0), (ax_T4, 1.0)):
+            axx.yaxis.set_major_locator(MultipleLocator(step))
+        for axx in (ax_H4, ax_T123, ax_T4):
+            keep = [t for t in axx.get_yticks() if axx.get_ylim()[0] < t < axx.get_ylim()[1]]
+            axx.set_yticks(keep[:-1] if keep else keep)
+    else:
+        for axx in (ax_T123, ax_T4):
+            axx.set_xlabel(x_label, fontsize=font_size, labelpad=2)
+        for axx in (ax_H123, ax_H4):
+            axx.tick_params(labelbottom=False)
+        for axx in (ax_H4, ax_T4):
+            axx.xaxis.set_major_locator(MultipleLocator(100))
+
+    for run, (fx, fy) in TEST_RUN_LABELS_H.items():
+        ax_H123.text(fx, fy, r'\textbf{(%d)}' % run, transform=ax_H123.transAxes,
+                     fontsize=fs_ann)
+    for run, (fx, fy) in TEST_RUN_LABELS_T.items():
+        ax_T123.text(fx, fy, r'\textbf{(%d)}' % run, transform=ax_T123.transAxes,
+                     fontsize=fs_ann)
+
+    # run (4) markers, in data coordinates so they stay with the curves
+    if layout == '4x1':
+        ax_H4.text(150, -1.35, r'\textbf{(4)}', fontsize=fs_ann, va='center')
+        ax_T4.text(150, 5.40, r'\textbf{(4)}', fontsize=fs_ann, va='center')
+        # the time range applies to all five curves, so it sits in the corner
+        # rather than being attached to the bundle
+        for axx in (ax_H4, ax_T4):
+            axx.text(0.978, 0.90, r'$t=4\!\to\!20\,$Myr', transform=axx.transAxes,
+                     fontsize=fs_ann + 0.8, ha='right', va='top')
+        legend_loc = 'lower right'
+    else:
+        ax_H4.text(140, -1.15, r'\textbf{(4)}', fontsize=fs_ann, va='center')
+        ax_H4.text(12, -4.78, r'$t=4\!\to\!20\,$Myr', fontsize=fs_ann - 0.5, va='center')
+        ax_T4.text(40, 5.5, r'\textbf{(4)}', fontsize=fs_ann, va='center')
+        legend_loc = 'upper right'
+
+    handles, labels = ax_H123.get_legend_handles_labels()
+    legend = ax_T4.legend(handles, labels, fontsize=fs_ann, loc=legend_loc,
+                          frameon=True, handlelength=1.6, borderaxespad=0.4,
+                          borderpad=0.4, labelspacing=0.3)
+    legend.get_frame().set_linewidth(0.4)
+    legend.get_frame().set_edgecolor('#333333')
+
+    path = osp.join(output_dir, 'inference_test_runs_%s.%s' % (layout, file_type))
+    fig.savefig(path)
+    plt.close(fig)
+    print('  Saved plot to:\t%s' % path)

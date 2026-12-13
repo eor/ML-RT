@@ -1,111 +1,63 @@
 #!/bin/sh
 
-# GitHub has a 100MB filesize limit at this time, so please download the data using this script.
+# The training data exceed GitHub's 100 MB file size limit and are archived on
+# Zenodo instead. This script downloads the five arrays of the 053 data set
+# into the current directory and verifies their checksums.
+#
+#   cd data/053_data_set && sh ./get_data.sh
+#
+# TODO before release: set ZENODO_RECORD to the numeric id of the published
+# Zenodo record (the last part of its DOI, 10.5281/zenodo.<id>).
 
-BASEURL="https://www.astro.rug.nl/~krause/static/ML-RT/053_data_set/"
+ZENODO_RECORD="${ZENODO_RECORD:-TO_BE_INSERTED}"
+BASEURL="https://zenodo.org/records/${ZENODO_RECORD}/files/"
 
-FILE1="data_HII_profiles.npy"
-FILE2="data_T_profiles.npy"
-FILE3="data_parameters.npy"
-FILE4="data_HeII_profiles.npy"
-FILE5="data_HeIII_profiles.npy"
+# file name : md5 checksum
+FILES="
+data_HII_profiles.npy:62375d3a72ee14f12e1d96a589d3c1de
+data_T_profiles.npy:bfbfbb279b41aed19c39d933633a67e3
+data_parameters.npy:a8e1de335d896a7fcd573d401836a23e
+data_HeII_profiles.npy:2c2bd60cbd837aaa42a9391d4c1d1a10
+data_HeIII_profiles.npy:0ed606f9bc78e175583372ae203c0cbc
+"
 
-CHECKSUM1="62375d3a72ee14f12e1d96a589d3c1de"
-CHECKSUM2="bfbfbb279b41aed19c39d933633a67e3"
-CHECKSUM3="a8e1de335d896a7fcd573d401836a23e"
-CHECKSUM4="2c2bd60cbd837aaa42a9391d4c1d1a10"
-CHECKSUM5="0ed606f9bc78e175583372ae203c0cbc"
+if [ "$ZENODO_RECORD" = "TO_BE_INSERTED" ]; then
+    echo "Error: no Zenodo record id set. Edit ZENODO_RECORD at the top of this"
+    echo "script, or run:  ZENODO_RECORD=<id> sh ./get_data.sh"
+    exit 1
+fi
 
-dl() {
-
-        wget -c $BASEURL$FILE1
-        wget -c $BASEURL$FILE2
-        wget -c $BASEURL$FILE3
-        wget -c $BASEURL$FILE4
-        wget -c $BASEURL$FILE5
-}
-
-
-check() {
-
-        VAR1=$(md5sum ${FILE1} | awk '{print $1}')
-        VAR2=$(md5sum ${FILE2} | awk '{print $1}')
-        VAR3=$(md5sum ${FILE3} | awk '{print $1}')
-        VAR4=$(md5sum ${FILE4} | awk '{print $1}')
-        VAR5=$(md5sum ${FILE5} | awk '{print $1}')
-
-        # 1
-        if [ "$CHECKSUM1" = "$VAR1" ]; then
-
-            echo "Checksum OK: "$FILE1
-            
-        else
-        
-            echo "Checksum NOT ok: "$FILE1       
-            
-        fi
-        
-        # 2
-        if [ "$CHECKSUM2" = "$VAR2" ]; then
-
-            echo "Checksum OK: "$FILE2
-            
-        else
-            echo "Checksum NOT ok: "$FILE2
-        fi
-        
-        # 3
-        if [ "$CHECKSUM3" = "$VAR3" ]; then
-
-            echo "Checksum OK: "$FILE3
-            
-        else
-            echo "Checksum NOT ok: "$FILE3
-        fi        
-
-        # 4
-        if [ "$CHECKSUM4" = "$VAR4" ]; then
-
-            echo "Checksum OK: "$FILE4
-
-        else
-            echo "Checksum NOT ok: "$FILE4
-        fi
-
-        # 5
-        if [ "$CHECKSUM5" = "$VAR5" ]; then
-
-            echo "Checksum OK: "$FILE5
-
-        else
-            echo "Checksum NOT ok: "$FILE5
-        fi
-}
-
-
-if ! (command -v wget &> /dev/null)
-then
+if ! command -v wget > /dev/null 2>&1; then
     echo "Error: wget could not be found. Exiting"
-    exit
-
-else
-    dl
+    exit 1
 fi
 
-
-if ! (command -v md5sum &> /dev/null)
-then
-    echo "Warning: md5sum could not be found. Can't verify file integrity"
-    exit
-    
+# md5sum on Linux, md5 on macOS
+if command -v md5sum > /dev/null 2>&1; then
+    md5_of() { md5sum "$1" | awk '{print $1}'; }
+elif command -v md5 > /dev/null 2>&1; then
+    md5_of() { md5 -q "$1"; }
 else
-    check
+    md5_of() { echo ""; }
+    echo "Warning: neither md5sum nor md5 found. Can't verify file integrity"
 fi
 
+STATUS=0
+for ENTRY in $FILES; do
+    FILE=${ENTRY%%:*}
+    CHECKSUM=${ENTRY##*:}
 
+    wget -c -O "$FILE" "${BASEURL}${FILE}?download=1" || { echo "Download FAILED: $FILE"; STATUS=1; continue; }
 
+    SUM=$(md5_of "$FILE")
+    if [ -z "$SUM" ]; then
+        :
+    elif [ "$SUM" = "$CHECKSUM" ]; then
+        echo "Checksum OK: $FILE"
+    else
+        echo "Checksum NOT ok: $FILE"
+        STATUS=1
+    fi
+done
 
-
-
-
-
+exit $STATUS

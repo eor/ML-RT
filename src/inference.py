@@ -102,7 +102,8 @@ def inference_lstm(parameters, profile_type, pretrained_models_dir, model_file_n
         if cuda:
             output_time = {}
             clock = Clock()
-            avg_time, std_time = clock.get_time(model, [parameters])
+            avg_time, std_time = clock.get_time(model, [parameters],
+                                                n_items=parameters.shape[0])
             output_time['avg_time'] = avg_time
             output_time['std_time'] = std_time
         else:
@@ -178,7 +179,8 @@ def inference_cgan(parameters, profile_type, pretrained_models_dir, model_file_n
             output_time = {}
             clock = Clock()
             avg_time, std_time = clock.get_time(
-                generator, [latent_vector, parameters])
+                generator, [latent_vector, parameters],
+                n_items=parameters.shape[0])
             output_time['avg_time'] = avg_time
             output_time['std_time'] = std_time
         else:
@@ -259,7 +261,8 @@ def inference_cvae(parameters, profile_type, pretrained_models_dir, model_file_n
         if cuda:
             output_time = {}
             clock = Clock()
-            avg_time, std_time = clock.get_time(model.decode, [cond_z])
+            avg_time, std_time = clock.get_time(model.decode, [cond_z],
+                                                n_items=cond_z.shape[0])
             output_time['avg_time'] = avg_time
             output_time['std_time'] = std_time
         else:
@@ -331,7 +334,8 @@ def inference_mlp(parameters, profile_type, pretrained_models_dir, model_file_na
         if cuda:
             output_time = {}
             clock = Clock()
-            avg_time, std_time = clock.get_time(model, [parameters])
+            avg_time, std_time = clock.get_time(model, [parameters],
+                                                n_items=parameters.shape[0])
             output_time['avg_time'] = avg_time
             output_time['std_time'] = std_time
         else:
@@ -395,7 +399,8 @@ def inference_cmlp(parameters, pretrained_models_dir, model_file_name='best_mode
         if cuda:
             output_time = {}
             clock = Clock()
-            avg_time, std_time = clock.get_time(model, [parameters])
+            avg_time, std_time = clock.get_time(model, [parameters],
+                                                n_items=parameters.shape[0])
             output_time['avg_time'] = avg_time
             output_time['std_time'] = std_time
         else:
@@ -458,7 +463,8 @@ def inference_clstm(parameters, pretrained_models_dir, model_file_name='best_mod
         if cuda:
             output_time = {}
             clock = Clock()
-            avg_time, std_time = clock.get_time(model, [parameters])
+            avg_time, std_time = clock.get_time(model, [parameters],
+                                                n_items=parameters.shape[0])
             output_time['avg_time'] = avg_time
             output_time['std_time'] = std_time
         else:
@@ -603,10 +609,18 @@ def inference_model_comparison(pretrained_models_dir, profile_type, actual_param
     # compute profiles for the parameters using the specified pre_trained models
     # and concat the output profiles with profiles to plot
     for model in models_to_use:
-        output_profile, output_time = model_to_func_dict[model](p_2D.copy(),
-                                                                profile_type,
-                                                                pretrained_models_dir,
-                                                                measure_time=measure_time)
+        # The coupled models predict all four quantities in one pass and so
+        # take no profile_type argument; the single-profile ones do. Passing
+        # everything positionally, as this used to, shifted the arguments for
+        # CMLP and CLSTM so that profile_type landed in pretrained_models_dir
+        # and the run died on 'H/config_C_CMLP.dict'.
+        if model in ('CMLP', 'CLSTM'):
+            output_profile, output_time = model_to_func_dict[model](
+                p_2D.copy(), pretrained_models_dir, measure_time=measure_time)
+        else:
+            output_profile, output_time = model_to_func_dict[model](
+                p_2D.copy(), profile_type, pretrained_models_dir,
+                measure_time=measure_time)
         if output_time is not None:
             print('\tInference time for %s: %e±%e ms\n' %
                   (model, output_time['avg_time'], output_time['std_time']))

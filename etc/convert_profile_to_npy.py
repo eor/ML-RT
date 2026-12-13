@@ -56,6 +56,11 @@ def convert_profile_to_npy(profile_path, prefix='', n_grid=1500):
 
 if __name__ == '__main__':
 
+    # Example calls, kept for reference: these converted the STARDUST output of
+    # the four test runs of paper 1 (Table 4) into the arrays stored in
+    # paper_data/MLP1_inference_paper1/.
+    pass
+
 
 
     #p1 =  './run_1/run_1_profile_M10.000_z9.000_t10.000.dat

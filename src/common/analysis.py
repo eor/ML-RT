@@ -5,10 +5,10 @@ import sys; sys.path.append('..')
 import csv
 import os
 
-from common.utils import utils_load_config
+from common.utils import utils_load_config, utils_make_sample_id, utils_sample_id_to_latex
 from common.plot import *
 from common.settings import DATA_PRODUCTS_DIR, PLOT_DIR, PLOT_FILE_TYPE
-from common.settings_parameters import p8_names_latex
+from common.settings_parameters import p5_names_latex, p8_names_latex
 
 # -----------------------------------------------------------------
 # Purpose of the functions below is to automatically run the data
@@ -16,6 +16,41 @@ from common.settings_parameters import p8_names_latex
 # and make sure the plots are placed in the corresponding PLOT_DIR
 # directories.
 # -----------------------------------------------------------------
+
+
+def analysis_get_model_name(config, model_name=None):
+    """
+    Returns the architecture name used to build sample IDs.
+
+    Order of preference: an explicit override, then config.model, then the
+    run directory path. The last case covers the archived CGAN runs, whose
+    configs predate config.model being set (the CGAN is parametrised by
+    gen_model / dis_model instead).
+
+    Args:
+        config: user config object
+        model_name: explicit override, wins over everything else
+
+    Returns:
+        architecture name, e.g. 'MLP1', 'CGAN', 'CMLP'
+    """
+
+    if model_name:
+        return model_name
+
+    model = getattr(config, 'model', None)
+    if model:
+        return model
+
+    # look for a 'production_<ARCH>_...' component anywhere in the run path
+    out_dir = getattr(config, 'out_dir', '') or ''
+    for part in reversed(out_dir.rstrip('/').split(osp.sep)):
+        if part.startswith('production_'):
+            fields = part.split('_')
+            if len(fields) > 1:
+                return fields[1]
+
+    return 'UNKNOWN'
 
 
 def analysis_loss_plot(config, gan=False):
@@ -69,7 +104,8 @@ def analysis_loss_plot(config, gan=False):
 # -----------------------------------------------------------------
 # Automatically plot test profiles
 # -----------------------------------------------------------------
-def analysis_auto_plot_profiles(config, k=5, base_path=None, prefix='test', epoch=None):
+def analysis_auto_plot_profiles(config, k=5, base_path=None, prefix='test', epoch=None,
+                                sample_indices=None, model_name=None):
     """
     Function to load the test set inference results, compute the MSE using the ground truth, and pass a
     selected number of best and worst profiles to a plotting routing.
@@ -80,6 +116,11 @@ def analysis_auto_plot_profiles(config, k=5, base_path=None, prefix='test', epoc
         base_path: path to training run (can supersede path in config object  )
         prefix:  'best' or 'test'
         epoch: epoch of the output file
+        model_name: optional architecture name override, see analysis_get_model_name()
+        sample_indices: optional list of test set indices to plot instead of the
+                        k best and k worst. Use this to reproduce a specific
+                        figure, the test set is identical across all runs
+                        because the split is seeded (see settings_parameters).
 
     Returns:
         Nothing
@@ -103,9 +144,8 @@ def analysis_auto_plot_profiles(config, k=5, base_path=None, prefix='test', epoc
     profiles_gen_file = prefix + ('_profiles_gen_%s_%d_epochs.npy' % (config.profile_type, epoch))
     parameter_filename = prefix + ('_sample_parameters_%s_%d_epochs.txt' % (config.profile_type, epoch))
 
-    # Model id from base_path
-    model_id = osp.basename(base_path).split('_')[1:] if base_path else ["Unknown"]
-    
+    model_name = analysis_get_model_name(config, model_name)
+
     # 1. remove old parameter files
     parameter_filepath = osp.join(plot_dir_path, parameter_filename)
     if osp.exists(parameter_filepath):
@@ -121,59 +161,42 @@ def analysis_auto_plot_profiles(config, k=5, base_path=None, prefix='test', epoc
     else:
         mse_array = (np.square((profiles_true) - (profiles_gen))).mean(axis=1)
 
-    mse_array = np.log10(mse_array + 1e-11)
+    log_mse_array = np.log10(mse_array + 1e-11)
 
-    # 3. find k lowest and largest MSE values and their respective indexes
-    k_large_list = heapq.nlargest(k, range(len(mse_array)), mse_array.take)
-    k_small_list = heapq.nsmallest(k, range(len(mse_array)), mse_array.take)
+    # 3. decide which samples to plot: either the caller's selection, or the
+    #    k largest and k smallest MSE values and their respective indexes
+    if sample_indices is not None:
+        selections = [('hand-picked', list(sample_indices))]
+    else:
+        selections = [
+            ('%d highest MSE' % k, heapq.nlargest(k, range(len(log_mse_array)), log_mse_array.take)),
+            ('%d lowest MSE' % k, heapq.nsmallest(k, range(len(log_mse_array)), log_mse_array.take)),
+        ]
 
-    # 4.  plot profiles for largest MSE
-    print('Producing profile plot(s) for profiles with %d highest MSE' % k)
+    # 4. plot them
+    for description, index_list in selections:
 
-    for i in range(len(k_large_list)):
-        index = k_large_list[i]
-        print('{:3d} \t MSE = {:.4e} \t parameters: {}'.format(i, mse_array[index], parameters[index]))
+        print('Producing profile plot(s) for %s' % description)
 
-        tmp_parameters = parameters[index]
-        tmp_profile_true = profiles_true[index]
-        tmp_profile_gen = profiles_gen[index]
+        for i, index in enumerate(index_list):
+            print('{:3d} \t ID = {:s} \t log10(MSE) = {:.4e} \t parameters: {}'.format(
+                i,
+                utils_make_sample_id(model_name, config.profile_type, index),
+                log_mse_array[index],
+                parameters[index]))
 
-        plot_profile_single_new(profile_true=tmp_profile_true,
-                                profile_inferred=tmp_profile_gen,
-                                n_epoch=epoch,
-                                output_dir=plot_dir_path,
-                                profile_type=config.profile_type,
-                                prefix=prefix,
-                                sample_id=index,
-                                parameter_filename=parameter_filename,
-                                parameters=tmp_parameters,
-                                file_type=PLOT_FILE_TYPE,
-                                model_id = model_id
-                                )
-
-    # 5.  plot profiles for smallest MSE
-    print('Producing profile plot(s) for profiles with %d lowest MSE' % k)
-
-    for i in range(len(k_small_list)):
-        index = k_small_list[i]
-        print('{:3d} \t MSE = {:.4e} \t parameters: {}'.format(i, mse_array[index], parameters[index]))
-
-        tmp_parameters = parameters[index]
-        tmp_profile_true = profiles_true[index]
-        tmp_profile_gen = profiles_gen[index]
-
-        plot_profile_single_new(profile_true=tmp_profile_true,
-                                profile_inferred=tmp_profile_gen,
-                                n_epoch=epoch,
-                                output_dir=plot_dir_path,
-                                profile_type=config.profile_type,
-                                prefix=prefix,
-                                sample_id=index,
-                                parameter_filename=parameter_filename,
-                                parameters=tmp_parameters,
-                                file_type=PLOT_FILE_TYPE,
-                                model_id=model_id
-                                )
+            plot_profile_single_new(profile_true=profiles_true[index],
+                                    profile_inferred=profiles_gen[index],
+                                    n_epoch=epoch,
+                                    output_dir=plot_dir_path,
+                                    profile_type=config.profile_type,
+                                    prefix=prefix,
+                                    sample_index=index,
+                                    parameter_filename=parameter_filename,
+                                    parameters=parameters[index],
+                                    file_type=PLOT_FILE_TYPE,
+                                    model_name=model_name
+                                    )
 
 
 # -----------------------------------------------------------------
@@ -283,24 +306,39 @@ def analysis_error_density_plot(config, base_path=None, prefix='test', epoch=Non
                            )
 
 # -----------------------------------------------------------------
-#  generate latex table from csv file with parameters
+#  generate latex table from the ASCII file with the sample parameters
 # -----------------------------------------------------------------
-def csv_to_latex_table(config, row_filter, base_path=None, prefix='best', headers=None, epoch=None):
+def csv_to_latex_table(config, row_filter=None, base_path=None, prefix='best', headers=None,
+                       epoch=None, caption=None, label=None, figure_ref=None, table_env='table*',
+                       model_name=None):
 
     """
-    Reads a CSV file and converts its content into a LaTeX table string,
-    including column headers and filtering rows based on a list of integers.
+    Reads the sample parameter file written by plot_profile_single_new() and
+    turns it into a drop-in LaTeX table for the paper appendix. The IDs in the
+    first column are the same ones printed in the figure titles.
 
     Args:
         config: User config object
-        row_filter: List of integers to match the first column.
+        row_filter: optional list of sample IDs or test set indices to include.
+                    None (default) includes every row of the file.
         base_path: path to training run (can supersede path in config object)
         prefix: 'best' or 'test'
-        headers: Column headers in LaTeX format, separated by commas.
+        headers: Column headers in LaTeX format. Defaults to the parameter
+                 names matching config.n_parameters.
         epoch: epoch of the output file
+        caption: table caption. A default naming the figure is used if omitted.
+        label: LaTeX label. Derived from the model and profile type if omitted.
+        figure_ref: label of the figure this table belongs to, e.g.
+                    'fig:mlp_more_H_profile_examples'. Referenced in the caption
+                    so table and multi-panel figure stay linked in the text.
+        model_name: optional architecture name override, must match the one
+                    used when the figures were produced
+        table_env: 'table*' (default, full page width) or 'table'. The eight
+                   parameter columns do not fit a single column in a two column
+                   layout.
 
     Returns:
-        Nothing.
+        Path of the file the table was written to.
     """
 
     # Config
@@ -311,46 +349,80 @@ def csv_to_latex_table(config, row_filter, base_path=None, prefix='best', header
 
     epoch = epoch if prefix == 'test' else config.best_epoch
 
-    sample_parameters_path = f"{prefix}_sample_parameters_{config.profile_type}_{epoch}_epochs.txt"
+    sample_parameters_path = '%s_sample_parameters_%s_%d_epochs.txt' % (prefix, config.profile_type, epoch)
     file_path = osp.join(plot_dir_path, sample_parameters_path)
-    
-    # Model id from base_path
-    model_id = osp.basename(base_path).split('_')[1:] if base_path else ["Unknown"]
+
+    if not os.path.exists(file_path):
+        raise FileNotFoundError('File %s not found. Run analysis_auto_plot_profiles() first.' % file_path)
+
+    model_name = analysis_get_model_name(config, model_name)
 
     # Remove old latex table file
-    table_filepath = file_path.replace(".txt", "_latexTable.txt")
+    table_filepath = file_path.replace('.txt', '_latexTable.tex')
     if os.path.exists(table_filepath):
         os.remove(table_filepath)
 
-    # Start the LaTeX table
+    # Column headers. The file holds one ID column plus the RT parameters.
     if headers is None:
-        headers = p8_names_latex
-    headers = ["Profile index"] + headers
-    column_count = len(headers)
-    latex_table = "\\begin{table}[h!]\n\\centering\n\\begin{tabular}{" + " c" * column_count + "}\n\\hline\n"
-    
-    # Add headers to the table
-    latex_table += " & ".join(headers) + " \\\\\n\\hline\n"
-    
-    # Read the CSV file and add only the filtered rows to the table
-    if not os.path.exists(file_path):
-        raise FileNotFoundError(f"File {file_path} not found.")
-    with open(file_path, 'r') as file:
-        reader = csv.reader(file)
-        for row in reader:
-            # Check if the first column matches one of the values in row_filter
-            if int(row[0]) in row_filter:
-                table_row = [model_id[0] + " " + model_id[2]+ " " + row[0]]
-                for r in row[1:]:
-                    table_row.append("%.3f"%float(r))
-                latex_table += " & ".join(table_row) + " \\\\\n\\hline\n"
-    
-    # Finish the LaTeX table
-    latex_table += "\\end{tabular}\n\\caption{Table generated from CSV file}\n\\label{tab:my_table}\n\\end{table}"
+        headers = p5_names_latex if getattr(config, 'n_parameters', 8) == 5 else p8_names_latex
+    headers = ['ID'] + ['$%s$' % h for h in headers]
 
-    # Write out the latex table
-    with open(table_filepath,'w') as file:
-        file.write(latex_table)
+    # Accept either sample IDs or bare test set indices in the row filter
+    if row_filter is not None:
+        wanted = set()
+        for entry in row_filter:
+            wanted.add(str(entry))
+            wanted.add(utils_make_sample_id(model_name, config.profile_type, entry)
+                       if str(entry).lstrip('-').isdigit() else str(entry))
+    else:
+        wanted = None
+
+    rows = []
+    with open(file_path, 'r') as f:
+        for row in csv.reader(f):
+            if not row:
+                continue
+            sample_id = row[0].strip()
+            if wanted is not None and sample_id not in wanted:
+                continue
+            rows.append([utils_sample_id_to_latex(sample_id)] +
+                        ['%.3f' % float(value) for value in row[1:]])
+
+    if not rows:
+        raise ValueError('No rows selected from %s (row_filter=%r)' % (file_path, row_filter))
+
+    # Build the table
+    if caption is None:
+        caption = ('Input parameters of the radiative transfer simulations for the profiles shown in '
+                   'Figure~\\ref{%s}.' % figure_ref if figure_ref else
+                   'Input parameters of the radiative transfer simulations for the profiles shown above.')
+    if label is None:
+        # strip the version digits the same way utils_make_sample_id() does, so
+        # the label does not depend on whether 'MLP' or 'MLP1' was passed in
+        architecture = str(model_name).rstrip('0123456789') or str(model_name)
+        label = 'tab:params_%s_%s' % (architecture.lower(), config.profile_type.lower())
+
+    out = []
+    out.append('\\begin{%s}' % table_env)
+    out.append('    \\centering')
+    out.append('    \\caption{%s}' % caption)
+    out.append('    \\label{%s}' % label)
+    out.append('    \\begin{tabular}{l%s}' % ('c' * (len(headers) - 1)))
+    out.append('    \\hline')
+    out.append('    ' + ' & '.join(headers) + ' \\\\')
+    out.append('    \\hline')
+    for row in rows:
+        out.append('    ' + ' & '.join(row) + ' \\\\')
+    out.append('    \\hline')
+    out.append('    \\end{tabular}')
+    out.append('\\end{%s}' % table_env)
+
+    with open(table_filepath, 'w') as f:
+        f.write('\n'.join(out) + '\n')
+
+    print('Wrote LaTeX table (%d rows) to:\t%s' % (len(rows), table_filepath))
+
+    return table_filepath
 
 # -----------------------------------------------------------------
 #  run the following if this file is called directly

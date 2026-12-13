@@ -1,13 +1,23 @@
+# Conda environment for ML-RT.
+#
+# The package list is NOT duplicated here: conda provides the interpreter and
+# pip, and everything else is installed from requirements.txt, which is the
+# single source of truth for both the conda and the venv / uv setups.
+#
+#   conda env create -f environment.yml
+#   conda activate ml-rt
+#
+# GPU note: the pip wheels of torch are CPU-only on macOS and CUDA-enabled on
+# Linux. For a specific CUDA build, install torch from the pytorch channel
+# instead, before creating the environment from this file, or follow the
+# selector at https://pytorch.org/get-started/locally/
 name: ml-rt
+
 channels:
-  - pytorch
   - conda-forge
 
 dependencies:
   - python=3.11
-  - pytorch
-  - numpy>=1.20,<2.0     # pin numpy into the 1.x series
-  - matplotlib
-  - numba
-  - seaborn
-  - gdown
+  - pip
+  - pip:
+      - -r requirements.txt

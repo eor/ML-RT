@@ -1,0 +1,524 @@
+[
+  {
+    "run": "CGAN_MSE_H",
+    "script": "cgan.py",
+    "ladder": [
+      1,
+      6,
+      11
+    ],
+    "points": [
+      [
+        1,
+        15.26
+      ],
+      [
+        6,
+        43.91
+      ],
+      [
+        11,
+        71.63
+      ]
+    ],
+    "per_epoch_s": 5.64,
+    "setup_s": 9.8,
+    "residual_pct": 1.01,
+    "best_epoch": 12774,
+    "implied_total_s": 72000,
+    "implied_total": "20h00m00s"
+  },
+  {
+    "run": "CGAN_MSE_T",
+    "script": "cgan.py",
+    "ladder": [
+      1,
+      6,
+      11
+    ],
+    "points": [
+      [
+        1,
+        14.55
+      ],
+      [
+        6,
+        51.34
+      ],
+      [
+        11,
+        88.99
+      ]
+    ],
+    "per_epoch_s": 7.44,
+    "setup_s": 7.0,
+    "residual_pct": 0.99,
+    "best_epoch": 19812,
+    "implied_total_s": 147490,
+    "implied_total": "40h58m10s"
+  },
+  {
+    "run": "CLSTM_DTW_C",
+    "script": "clstm.py",
+    "ladder": [
+      1,
+      3,
+      5
+    ],
+    "points": [
+      [
+        1,
+        49.21
+      ],
+      [
+        3,
+        118.02
+      ],
+      [
+        5,
+        190.23
+      ]
+    ],
+    "per_epoch_s": 35.25,
+    "setup_s": 13.4,
+    "residual_pct": 1.15,
+    "best_epoch": 372,
+    "implied_total_s": 13115,
+    "implied_total": "3h38m35s"
+  },
+  {
+    "run": "CLSTM_MSE_C",
+    "script": "clstm.py",
+    "ladder": [
+      1,
+      3,
+      5
+    ],
+    "points": [
+      [
+        1,
+        41.26
+      ],
+      [
+        3,
+        96.61
+      ],
+      [
+        5,
+        154.71
+      ]
+    ],
+    "per_epoch_s": 28.36,
+    "setup_s": 12.4,
+    "residual_pct": 1.12,
+    "best_epoch": 258,
+    "implied_total_s": 7318,
+    "implied_total": "2h01m58s"
+  },
+  {
+    "run": "CMLP_DTW_C",
+    "script": "cmlp.py",
+    "ladder": [
+      1,
+      6,
+      11
+    ],
+    "points": [
+      [
+        1,
+        21.1
+      ],
+      [
+        6,
+        71.66
+      ],
+      [
+        11,
+        120.94
+      ]
+    ],
+    "per_epoch_s": 9.98,
+    "setup_s": 11.3,
+    "residual_pct": 1.01,
+    "best_epoch": 2431,
+    "implied_total_s": 24270,
+    "implied_total": "6h44m30s"
+  },
+  {
+    "run": "CMLP_MSE_C",
+    "script": "cmlp.py",
+    "ladder": [
+      1,
+      6,
+      11
+    ],
+    "points": [
+      [
+        1,
+        15.86
+      ],
+      [
+        6,
+        42.68
+      ],
+      [
+        11,
+        70.21
+      ]
+    ],
+    "per_epoch_s": 5.43,
+    "setup_s": 10.3,
+    "residual_pct": 0.76,
+    "best_epoch": 1378,
+    "implied_total_s": 7489,
+    "implied_total": "2h04m49s"
+  },
+  {
+    "run": "CVAE_DTW_H",
+    "script": "cvae.py",
+    "ladder": [
+      1,
+      6,
+      11
+    ],
+    "points": [
+      [
+        1,
+        12.08
+      ],
+      [
+        6,
+        32.58
+      ],
+      [
+        11,
+        50.26
+      ]
+    ],
+    "per_epoch_s": 3.82,
+    "setup_s": 8.7,
+    "residual_pct": 3.89,
+    "best_epoch": 1957,
+    "implied_total_s": 7472,
+    "implied_total": "2h04m32s"
+  },
+  {
+    "run": "CVAE_DTW_T",
+    "script": "cvae.py",
+    "ladder": [
+      1,
+      6,
+      11
+    ],
+    "points": [
+      [
+        1,
+        12.33
+      ],
+      [
+        6,
+        32.09
+      ],
+      [
+        11,
+        49.61
+      ]
+    ],
+    "per_epoch_s": 3.73,
+    "setup_s": 9.0,
+    "residual_pct": 3.03,
+    "best_epoch": 1210,
+    "implied_total_s": 4511,
+    "implied_total": "1h15m11s"
+  },
+  {
+    "run": "CVAE_MSE_H",
+    "script": "cvae.py",
+    "ladder": [
+      1,
+      6,
+      11
+    ],
+    "points": [
+      [
+        1,
+        10.41
+      ],
+      [
+        6,
+        24.42
+      ],
+      [
+        11,
+        38.43
+      ]
+    ],
+    "per_epoch_s": 2.8,
+    "setup_s": 7.6,
+    "residual_pct": 0.01,
+    "best_epoch": 1824,
+    "implied_total_s": 5111,
+    "implied_total": "1h25m11s"
+  },
+  {
+    "run": "CVAE_MSE_T",
+    "script": "cvae.py",
+    "ladder": [
+      1,
+      6,
+      11
+    ],
+    "points": [
+      [
+        1,
+        10.75
+      ],
+      [
+        6,
+        23.51
+      ],
+      [
+        11,
+        36.62
+      ]
+    ],
+    "per_epoch_s": 2.59,
+    "setup_s": 8.1,
+    "residual_pct": 0.55,
+    "best_epoch": 1995,
+    "implied_total_s": 5162,
+    "implied_total": "1h26m02s"
+  },
+  {
+    "run": "LSTM_DTW_H",
+    "script": "lstm.py",
+    "ladder": [
+      1,
+      3,
+      5
+    ],
+    "points": [
+      [
+        1,
+        35.31
+      ],
+      [
+        3,
+        86.98
+      ],
+      [
+        5,
+        138.74
+      ]
+    ],
+    "per_epoch_s": 25.86,
+    "setup_s": 9.4,
+    "residual_pct": 0.05,
+    "best_epoch": 350,
+    "implied_total_s": 9051,
+    "implied_total": "2h30m51s"
+  },
+  {
+    "run": "LSTM_DTW_T",
+    "script": "lstm.py",
+    "ladder": [
+      1,
+      3,
+      5
+    ],
+    "points": [
+      [
+        1,
+        35.88
+      ],
+      [
+        3,
+        85.45
+      ],
+      [
+        5,
+        137.35
+      ]
+    ],
+    "per_epoch_s": 25.37,
+    "setup_s": 10.1,
+    "residual_pct": 1.08,
+    "best_epoch": 220,
+    "implied_total_s": 5581,
+    "implied_total": "1h33m01s"
+  },
+  {
+    "run": "LSTM_MSE_H",
+    "script": "lstm.py",
+    "ladder": [
+      1,
+      3,
+      5
+    ],
+    "points": [
+      [
+        1,
+        32.41
+      ],
+      [
+        3,
+        78.9
+      ],
+      [
+        5,
+        124.59
+      ]
+    ],
+    "per_epoch_s": 23.04,
+    "setup_s": 9.5,
+    "residual_pct": 0.41,
+    "best_epoch": 264,
+    "implied_total_s": 6084,
+    "implied_total": "1h41m24s"
+  },
+  {
+    "run": "LSTM_MSE_T",
+    "script": "lstm.py",
+    "ladder": [
+      1,
+      3,
+      5
+    ],
+    "points": [
+      [
+        1,
+        32.86
+      ],
+      [
+        3,
+        78.19
+      ],
+      [
+        5,
+        123.92
+      ]
+    ],
+    "per_epoch_s": 22.76,
+    "setup_s": 10.0,
+    "residual_pct": 0.2,
+    "best_epoch": 328,
+    "implied_total_s": 7467,
+    "implied_total": "2h04m27s"
+  },
+  {
+    "run": "MLP_DTW_H",
+    "script": "mlp.py",
+    "ladder": [
+      1,
+      6,
+      11
+    ],
+    "points": [
+      [
+        1,
+        11.17
+      ],
+      [
+        6,
+        28.58
+      ],
+      [
+        11,
+        43.42
+      ]
+    ],
+    "per_epoch_s": 3.23,
+    "setup_s": 8.4,
+    "residual_pct": 3.84,
+    "best_epoch": 1156,
+    "implied_total_s": 3728,
+    "implied_total": "1h02m08s"
+  },
+  {
+    "run": "MLP_DTW_T",
+    "script": "mlp.py",
+    "ladder": [
+      1,
+      6,
+      11
+    ],
+    "points": [
+      [
+        1,
+        11.1
+      ],
+      [
+        6,
+        27.23
+      ],
+      [
+        11,
+        44.46
+      ]
+    ],
+    "per_epoch_s": 3.34,
+    "setup_s": 7.6,
+    "residual_pct": 1.65,
+    "best_epoch": 873,
+    "implied_total_s": 2912,
+    "implied_total": "48m32s"
+  },
+  {
+    "run": "MLP_MSE_H",
+    "script": "mlp.py",
+    "ladder": [
+      1,
+      6,
+      11
+    ],
+    "points": [
+      [
+        1,
+        9.81
+      ],
+      [
+        6,
+        20.13
+      ],
+      [
+        11,
+        31.24
+      ]
+    ],
+    "per_epoch_s": 2.14,
+    "setup_s": 7.5,
+    "residual_pct": 1.36,
+    "best_epoch": 1536,
+    "implied_total_s": 3292,
+    "implied_total": "54m52s"
+  },
+  {
+    "run": "MLP_MSE_T",
+    "script": "mlp.py",
+    "ladder": [
+      1,
+      6,
+      11
+    ],
+    "points": [
+      [
+        1,
+        9.66
+      ],
+      [
+        6,
+        20.48
+      ],
+      [
+        11,
+        30.49
+      ]
+    ],
+    "per_epoch_s": 2.08,
+    "setup_s": 7.7,
+    "residual_pct": 1.38,
+    "best_epoch": 990,
+    "implied_total_s": 2062,
+    "implied_total": "34m22s"
+  }
+]

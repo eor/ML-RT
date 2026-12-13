@@ -651,16 +651,16 @@ if __name__ == "__main__":
     parser.add_argument("--b2", type=float, default=0.999,
                         help="adam: beta2 - decay of first order momentum of gradient, default=0.999")
     # use blow out filter?
-    parser.add_argument("--filter_blowouts", dest='analysis', action='store_true',
+    parser.add_argument("--filter_blowouts", dest='filter_blowouts', action='store_true',
                         help="use blowout filter on data set (default)")
-    parser.add_argument("--no-filter_blowouts", dest='analysis', action='store_false',
+    parser.add_argument("--no-filter_blowouts", dest='filter_blowouts', action='store_false',
                         help="do not use blowout filter on data set")
     parser.set_defaults(filter_blowouts=False)
 
     # cut parameter space
-    parser.add_argument("--filter_parameters", dest='analysis', action='store_true',
+    parser.add_argument("--filter_parameters", dest='filter_parameters', action='store_true',
                         help="use user_config to filter data set by parameters")
-    parser.add_argument("--no-filter_parameters", dest='analysis', action='store_false',
+    parser.add_argument("--no-filter_parameters", dest='filter_parameters', action='store_false',
                         help="do not use user_config to filter data set by parameters (default)")
     parser.set_defaults(filter_parameters=False)
 
@@ -690,10 +690,16 @@ if __name__ == "__main__":
         parameter_limits = ps.p8_limits
 
     if my_config.gen_model not in ['GEN1', 'GEN2']:
-        my_config.model = 'GEN1'
+        my_config.gen_model = 'GEN1'
 
     if my_config.dis_model not in ['DIS1', 'DIS2']:
-        my_config.model = 'DIS1'
+        my_config.dis_model = 'DIS1'
+
+    # the analysis and plotting routines identify a run by config.model and
+    # config.loss_type. The CGAN is configured via gen_model / dis_model
+    # instead, so set them here to keep the interface uniform.
+    my_config.model = 'CGAN'
+    my_config.loss_type = 'MSE'
 
     # print summary
     print("\nUsed parameters:\n")

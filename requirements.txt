@@ -1,6 +1,84 @@
-torch
-numpy>=1.20.0
-matplotlib
-numba
-seaborn
-gdown
+# ML-RT Python dependencies -- single source of truth.
+#
+# Used directly by pip / uv / venv, and pulled in by environment.yml so the
+# conda setup can never drift from this list:
+#
+#   pip install -r requirements.txt
+#   uv pip install -r requirements.txt
+#   conda env create -f environment.yml
+#
+# Verified on Python 3.11 with the versions noted below. Python 3.10 or newer
+# is required.
+
+# --- core ---------------------------------------------------------------
+torch>=2.2,<3            # verified: 2.2.2
+numpy>=1.24,<2           # verified: 1.26.4  (see note on numpy 2 below)
+scipy>=1.10              # verified: 1.15.2. Not imported by src/ itself, but
+                         # needed by STARDUST's SED generator, which
+                         # etc/stardust_timing/ drives.
+
+# --- CUDA toolchain for numba --------------------------------------------
+# numba compiles the @cuda.jit soft-DTW kernels with libNVVM, which ships in the
+# CUDA *toolkit*, not the CUDA runtime. The pytorch base image is the "runtime"
+# variant, so libnvvm.so is absent and every GPU run dies at the first
+# validation step with:
+#     NvvmSupportError: libNVVM cannot be found
+# These wheels supply it. numba wants one classic toolkit root:
+#     $CUDA_HOME/nvvm/lib64/libnvvm.so.N
+#     $CUDA_HOME/nvvm/libdevice/libdevice.N.bc
+#     $CUDA_HOME/lib64/libcudart.so.N
+# but the wheels scatter those across three package roots and use lib/ rather
+# than lib64/, so apptainer/*.def assembles a small symlink tree at /opt/cuda
+# and points CUDA_HOME there. A plain pip install alone is NOT enough.
+# Versions pinned to match the base image's CUDA 12.1: a newer nvcc emits PTX
+# that an older driver refuses. Harmless on a CPU-only install.
+nvidia-cuda-nvcc-cu12==12.1.105    ; sys_platform == 'linux'   # libNVVM + libdevice
+nvidia-cuda-runtime-cu12==12.1.105 ; sys_platform == 'linux'   # libcudart, see below
+nvidia-cuda-nvrtc-cu12==12.1.105   ; sys_platform == 'linux'   # not strictly needed, cheap insurance
+#
+# libcudart is needed for a non-obvious reason. numba decides which compute
+# capabilities it can target via get_supported_ccs(), which starts with
+#     try:    cudart_version = runtime.get_version()
+#     except: return ()          <- swallows every error
+# so if libcudart cannot be loaded the supported list is silently empty and the
+# first kernel launch dies with the misleading
+#     NvvmSupportError: No supported GPU compute capabilities found
+# PyTorch bundles its own libcudart inside torch/lib/, which numba does not
+# search, hence the separate wheel.
+
+# --- soft-DTW loss ------------------------------------------------------
+numba>=0.59,<0.62        # JIT for the Soft-DTW implementation in common/soft_dtw*.py
+                         #
+                         # The upper bound is load-bearing. Every training script
+                         # computes a DTW score during evaluation whenever CUDA is
+                         # present -- regardless of which loss it trains with -- so
+                         # the @cuda.jit kernels in common/soft_dtw_cuda.py are
+                         # compiled at the first validation step. Numba deprecated its
+                         # built-in CUDA target in 0.61, kept it through 0.62, and
+                         # removed it in 0.63+ -- the target now lives in the separate
+                         # numba-cuda package. With numba 0.66 in the container every
+                         # configuration failed at import with
+                         #   TypeError: Signature mismatch: 2 argument types given,
+                         #   but function takes 1 arguments
+                         # raised from numba/core/untyped_passes.py.
+                         #
+                         # Alternative, if you would rather track current numba: drop
+                         # this bound and add `numba-cuda` to this file. That restores
+                         # numba.cuda as a drop-in, but has not been tested here.
+
+# --- plotting -----------------------------------------------------------
+matplotlib>=3.7          # verified: 3.10.1
+seaborn>=0.13            # verified: 0.13.2  (error density plots)
+
+# --- data download ------------------------------------------------------
+gdown>=5.0               # fetches the data sets and the pre-trained models
+
+# Note on numpy 2.x: the source itself is numpy-2 clean, but the pin is kept
+# below 2 because that combination has not been exercised end to end. torch
+# >= 2.3 is the first release supporting numpy 2, so raise both bounds
+# together when you test it.
+#
+# Note on LaTeX: the plotting routines render text with usetex=True, so a
+# working LaTeX installation must be on PATH (TeX Live or MacTeX, including
+# dvipng and type1cm). Set mpl.rc('text', usetex=False) at the top of
+# src/common/plot.py to opt out.

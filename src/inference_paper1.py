@@ -89,7 +89,8 @@ def inference_mlp(parameters, profile_type, pretrained_models_dir, model_file_na
         if cuda:
             output_time = {}
             clock = Clock()
-            avg_time, std_time = clock.get_time(model, [parameters])
+            avg_time, std_time = clock.get_time(model, [parameters],
+                                                n_items=parameters.shape[0])
             output_time['avg_time'] = avg_time
             output_time['std_time'] = std_time
         else:

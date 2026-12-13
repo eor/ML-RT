@@ -12,3 +12,11 @@ tensorboard/*
 .DS_Store
 *.aux
 *.synctex.gz
+
+# Exceptions: small files that are needed to reproduce figures and tables in the papers
+!paper_data/MLP1_inference_paper1/*.npy
+!paper_data/MLP1_inference_paper1/*.pdf
+!paper_data/timing/**
+
+# Output of etc/regenerate_paper_figures.py
+paper_figures/

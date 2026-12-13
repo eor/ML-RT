@@ -209,7 +209,10 @@ def cvae_run_evaluation(current_epoch, data_loader, model, path, config,
         profiles_true_all = profiles_true_all.cpu().numpy()
         parameters_true_all = parameters_true_all.cpu().numpy()
 
-        parameters_true_all = utils_rescale_parameters(limits=parameter_limits, parameters=parameters_true_all)
+        # the limits live on the config object, set by run_set_parameter_limits().
+        # The module level 'parameter_limits' above is never populated.
+        parameters_true_all = utils_rescale_parameters(limits=config.parameter_limits,
+                                                       parameters=parameters_true_all)
 
         if best_model:
             prefix = 'best'
