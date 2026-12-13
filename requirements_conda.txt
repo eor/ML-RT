@@ -1,6 +1,0 @@
-pytorch
-numpy>=1.20.0
-matplotlib
-numba
-seaborn
-gdown

@@ -15,11 +15,11 @@ p5_limits = [[8.0, 15.0],
              [0.0, 1.0],
              ]
 
-p5_names_latex =['\log_{10}{\mathrm{M}_\mathrm{halo}}',
-                 'z',
-                 't_{\mathrm{source}}',
-                 '-\\alpha_{\mathrm{QSO}}',
-                 'f_{\mathrm{esc,\\ast}}'
+p5_names_latex = [r'\log_{10}{\mathrm{M}_\mathrm{halo}}',
+                  'z',
+                  r't_{\mathrm{source}}',
+                  r'-\alpha_{\mathrm{QSO}}',
+                  r'f_{\mathrm{esc,\ast}}'
                  ]
 
 
@@ -45,13 +45,13 @@ p8_limits = [[8.0, 15.0],
              [0.6989700043360189, 2.6989700043360187]  # log_10 of [5, 500]
              ]
 
-p8_names_latex = ['\log_{10}{\mathrm{M}_\mathrm{halo}}',
+p8_names_latex = [r'\log_{10}{\mathrm{M}_\mathrm{halo}}',
                   'z',
-                  't_{\mathrm{source}}',
-                  '-\\alpha_{\mathrm{QSO}}',
-                  '\\epsilon_{\mathrm{QSO}}',
-                  'f_{\mathrm{esc,\\ast}}',
-                  '\\alpha_{\mathrm{IMF,\\ast}}',
-                  '\log_{10}{\mathrm{M}_{\mathrm{min}, \\ast}}'
+                  r't_{\mathrm{source}}',
+                  r'-\alpha_{\mathrm{QSO}}',
+                  r'\epsilon_{\mathrm{QSO}}',
+                  r'f_{\mathrm{esc,\ast}}',
+                  r'\alpha_{\mathrm{IMF,\ast}}',
+                  r'\log_{10}{\mathrm{M}_{\mathrm{min}, \ast}}'
                  ]
 

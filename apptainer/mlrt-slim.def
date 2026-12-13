@@ -1,0 +1,201 @@
+Bootstrap: docker
+From: pytorch/pytorch:2.2.2-cuda12.1-cudnn8-runtime
+
+# ---------------------------------------------------------------------------
+# Slim ML-RT image: everything except LaTeX.
+#
+# Identical to mlrt.def but without the texlive packages, which are by far the
+# slowest part of that build (texlive-latex-extra alone is over a gigabyte,
+# pulled in only for type1cm.sty). Builds in roughly a third of the time.
+#
+# Enough for:
+#   etc/benchmark_epoch_times.py      runs with --no-analysis, never plots
+#   training and inference themselves
+#
+# NOT enough for anything that plots, because the plotting routines render
+# labels with usetex=True:
+#   etc/regenerate_paper_figures.py
+#   etc/slurm/inference_rerun.sbatch
+#   any training run without --no-analysis
+# Use mlrt.def for those, or set mpl.rc('text', usetex=False) in
+# src/common/plot.py and accept different-looking labels.
+#
+# Build (put the temp dir on node-local disk, not a network filesystem --
+# unpacking the base image writes hundreds of thousands of small files):
+# Find the node-local disk with 'df -h' -- typically /scratch, /tmp or
+# /local. Budget
+# ~30 GB of temp space.
+#   export APPTAINER_TMPDIR=/scratch/$USER/apptainer
+#   export APPTAINER_CACHEDIR=/scratch/$USER/apptainer-cache
+#   mkdir -p "$APPTAINER_TMPDIR" "$APPTAINER_CACHEDIR"
+# Write the .sif itself to a SHARED filesystem (e.g. home) -- node-local
+# scratch is invisible to the compute node the job lands on.
+#   cd apptainer && apptainer build --fakeroot mlrt-slim.sif mlrt-slim.def
+#
+# If your apptainer resolves %files paths relative to the definition file
+# rather than the working directory, the build will complain it cannot find
+# ../requirements.txt. In that case either copy it next to the def first
+# (cp ../requirements.txt . ) or change the %files line to a path that works.
+#
+# NOTE ON BIND MOUNTS. Some clusters disable
+# user bind control, in which case -B is silently ignored and only a warning is
+# printed. Check with:
+#     apptainer exec mlrt.sif ls /some/host/path
+# If -B does not work, keep the code and data under a filesystem the site
+# already mounts -- e.g. $HOME -- and refer to the real host paths
+# directly instead of /work and /data. The sbatch files in etc/slurm/ do that,
+# and preflight the paths from inside the container before starting work.
+#
+# Run (assuming -B works; see the note above if it does not):
+#   apptainer exec --nv -B <bundle>:/work -B <data>:/data mlrt-slim.sif \
+#       python /work/etc/benchmark_epoch_times.py --data-dir /data --resume
+# ---------------------------------------------------------------------------
+
+%files
+    # requirements.txt is the single source of truth for the dependencies, the
+    # same file the venv and conda setups use, so the image cannot drift from
+    # it. Path is relative to the directory you run 'apptainer build' from --
+    # see the build command above, which cd's into apptainer/ first.
+    ../requirements.txt /opt/requirements.txt
+
+%post
+    # The base image already ships torch and numpy at compatible versions.
+    # Installing from requirements.txt keeps the numpy<2 pin, which matters:
+    # torch 2.2.2 is built against numpy 1.x and breaks at the first .numpy()
+    # call under numpy 2. Left unpinned, pip will happily upgrade it while
+    # resolving numba or matplotlib.
+    pip install --no-cache-dir -r /opt/requirements.txt
+
+    # ---------------------------------------------------------------------
+    # Assemble a CUDA_HOME that numba can navigate.
+    #
+    # numba expects a classic toolkit layout under one root:
+    #     $CUDA_HOME/nvvm/lib64/libnvvm.so.N
+    #     $CUDA_HOME/nvvm/libdevice/libdevice.N.bc
+    #     $CUDA_HOME/lib64/libcudart.so.N
+    # The pip wheels scatter these across separate package roots and use
+    # lib/ rather than lib64/, so build a tree of symlinks pointing at them.
+    #
+    # Note the versioned filenames. numba's Linux search pattern is
+    #     lib<name>\.so\.[0-9]*([_.][0-9]+)*$
+    # so a bare libnvvm.so is invisible to it; the wheel ships only that, hence
+    # the explicit .so.4 link below. libcudart.so.12 already has a version.
+    # ---------------------------------------------------------------------
+    SP=$(python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])")
+    mkdir -p /opt/cuda/lib64
+
+    ln -sfn "$SP/nvidia/cuda_nvcc/nvvm" /opt/cuda/nvvm
+    ln -sf  libnvvm.so "$SP/nvidia/cuda_nvcc/nvvm/lib64/libnvvm.so.4"
+
+    for so in "$SP"/nvidia/cuda_runtime/lib/lib*.so.* "$SP"/nvidia/cuda_nvrtc/lib/lib*.so.*; do
+        [ -e "$so" ] && ln -sf "$so" /opt/cuda/lib64/
+    done
+
+    echo "export CUDA_HOME=/opt/cuda" >> "$APPTAINER_ENVIRONMENT"
+
+    # Verify everything numba needs, at build time and without a GPU. All three
+    # of these are path/version lookups, and each has already bitten once.
+    CUDA_HOME=/opt/cuda python -c "
+import sys
+from numba.cuda.cuda_paths import get_cuda_paths
+from numba.cuda.cudadrv.nvvm import get_supported_ccs
+paths = get_cuda_paths()
+ok = True
+for key in ('nvvm', 'libdevice', 'cudalib_dir'):
+    p = paths[key]
+    print('%-12s %s  (via %s)' % (key, p.info or 'NOT FOUND', p.by))
+    ok = ok and bool(p.info)
+ccs = get_supported_ccs()
+print('%-12s %s' % ('supported cc', list(ccs) if ccs else 'EMPTY'))
+if not ccs:
+    print('  -> libcudart could not be loaded; the first kernel launch would fail')
+sys.exit(0 if (ok and ccs) else 1)
+" || { echo 'CUDA toolchain incomplete for numba'; exit 1; }
+
+    # ---------------------------------------------------------------------
+    # FALLBACK, if the pip route above ever fails at kernel launch rather
+    # than at path lookup (e.g. an NVVM/driver PTX mismatch). Remove the three
+    # nvidia-* lines from requirements.txt, drop the symlink block above, and
+    # use instead:
+    #
+    #     conda install -y -c nvidia cuda-nvcc=12.1 cuda-cudart=12.1
+    #
+    # The base image is already conda-based, so this lands in /opt/conda in the
+    # single-root layout numba was written against -- nvvm/lib64 with versioned
+    # filenames, lib/ found by its own conda strategy -- and needs no CUDA_HOME
+    # and no symlinks of ours. Slower to build and a few hundred MB larger,
+    # which is the only reason it is not the default. Keep the verification
+    # block above either way; it is what catches a half-present toolchain.
+    # ---------------------------------------------------------------------
+
+%environment
+    export PYTHONUNBUFFERED=1
+    export OMP_NUM_THREADS=8
+    # The conda-based pytorch image ships MKL, whose default threading layer
+    # (INTEL) clashes with the libgomp that torch and numba pull in:
+    #   MKL_THREADING_LAYER=INTEL is incompatible with libgomp.so.1
+    # GNU is the correct layer here and costs nothing.
+    export MKL_THREADING_LAYER=GNU
+    # CUDA_HOME is written into the image at build time by %post; it points at
+    # /opt/cuda, the merged symlink tree assembled there for numba's benefit.
+    export MPLCONFIGDIR=/tmp/mpl
+
+%runscript
+    exec python "$@"
+
+%test
+    # %environment is not reliably sourced here, so set it explicitly. This must
+    # match what %post writes, or the test checks a path the runtime never uses.
+    export CUDA_HOME=/opt/cuda
+
+    # Report the versions first, then exercise the one thing that actually
+    # breaks when numpy gets upgraded out from under torch.
+    python - <<'PYTEST'
+import torch, numpy, numba, matplotlib, seaborn
+print('torch      ', torch.__version__)
+print('numpy      ', numpy.__version__)
+print('numba      ', numba.__version__)
+print('matplotlib ', matplotlib.__version__)
+print('cuda avail ', torch.cuda.is_available())
+assert torch.arange(3.).numpy().tolist() == [0.0, 1.0, 2.0], \
+    'torch/numpy ABI mismatch -- numpy was probably upgraded past 1.x'
+print('torch/numpy round-trip: ok')
+
+# The soft-DTW CUDA kernels are decorated at import. Numba removed its
+# built-in CUDA target in 0.63+, which made every training script fail at
+# import. Importing the module here turns that into a build-time failure.
+import sys
+sys.path.insert(0, '/opt')
+try:
+    from numba import cuda
+    @cuda.jit
+    def _probe(a, b):
+        i = cuda.grid(1)
+        if i < a.size:
+            b[i] = a[i]
+    from numba.cuda.cuda_paths import get_cuda_paths
+    from numba.cuda.cudadrv.nvvm import get_supported_ccs
+    paths = get_cuda_paths()
+    print('numba cuda target: available')
+    for key in ('nvvm', 'libdevice', 'cudalib_dir'):
+        p = paths[key]
+        print('%-18s' % key, p.info or 'NOT FOUND', '(via %s)' % p.by)
+        if not p.info:
+            raise RuntimeError('%s not found -- CUDA kernels fail at first launch' % key)
+    # None of the above needs a GPU, and neither does this: get_supported_ccs()
+    # only asks libcudart for its version number. It returns () on ANY exception,
+    # so an unloadable libcudart shows up not here but much later, as
+    #   NvvmSupportError: No supported GPU compute capabilities found
+    # at the first kernel launch. Which is exactly how it was found.
+    ccs = get_supported_ccs()
+    print('%-18s' % 'supported cc', list(ccs) if ccs else 'EMPTY')
+    if not ccs:
+        raise RuntimeError('no supported compute capabilities -- libcudart unloadable')
+except Exception as e:
+    print('numba cuda target: BROKEN --', e)
+    raise
+PYTEST
+
+%help
+    ML-RT without LaTeX -- enough for the training-time benchmark and for
+    training/inference, not for anything that produces plots. See mlrt.def.

@@ -31,8 +31,14 @@ class LSTM1(nn.Module):
 
         #  expects input of shape: (batch_size, profile_length, n_parameters)
         #  output is of shape: (batch_size, profile_length, 2*hidden_size): x2 because, bidirectional_lstm
-        self.lstm_1 = nn.LSTM(input_size=1, hidden_size=64, batch_first=True, bidirectional=True, num_layers=self.num_layers)
-        self.lstm_2 = nn.LSTM(input_size=128, hidden_size=1, batch_first=True, bidirectional=True, num_layers=self.num_layers)
+        # NOTE: these two must stay named 'lstm' and 'lstm_1'. They were briefly
+        # renamed to 'lstm_1' / 'lstm_2', which silently orphaned every LSTM1
+        # checkpoint ever trained -- the pretrained models and all four
+        # production runs use the names below. Renaming them again breaks
+        # loading, with a state_dict error that looks like an architecture
+        # change rather than a rename.
+        self.lstm = nn.LSTM(input_size=1, hidden_size=64, batch_first=True, bidirectional=True, num_layers=self.num_layers)
+        self.lstm_1 = nn.LSTM(input_size=128, hidden_size=1, batch_first=True, bidirectional=True, num_layers=self.num_layers)
 
         # out layer expects input of shape: (batch_size, 2*2*profile_length)
         # output is of shape: (batch_size, profile_length)
@@ -49,8 +55,8 @@ class LSTM1(nn.Module):
         # x.size(): (batch_size, 2*profile_length) => (batch_size, 2*profile_length, input_size)
 
         x = torch.unsqueeze(x, dim=2)
-        x, (hidden_state_1, cell_state_1) = self.lstm_1(x, (hidden_state_1, cell_state_1))
-        x, (hidden_state_2, cell_state_2) = self.lstm_2(x, (hidden_state_2, cell_state_2))
+        x, (hidden_state_1, cell_state_1) = self.lstm(x, (hidden_state_1, cell_state_1))
+        x, (hidden_state_2, cell_state_2) = self.lstm_1(x, (hidden_state_2, cell_state_2))
 
         # x.size(): (batch_size, 2*profile_length, 2*input_size) => (batch_size, 2*2*profile_length)
 

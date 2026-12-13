@@ -8,46 +8,64 @@ machine learning techniques to emulate radiative transfer simulation results.
 
 ### Software requirements
 
-We assume your system is equipped with the following dependencies:
+We assume your system is equipped with the following:
 
-* Python 3.8 or newer
-* bash
-* wget
-* unzip
-* md5sum (optional)
+* Python 3.10 or newer
+* bash, wget, unzip (`sudo apt install wget unzip` on Debian derivatives; usually present already)
+* a working LaTeX installation — the plotting routines typeset labels with `usetex=True` and need
+  `latex`, `dvipng` and the `type1cm` package on `PATH` (TeX Live on Linux, MacTeX on macOS).
+  To opt out, set `mpl.rc('text', usetex=False)` at the top of `src/common/plot.py`.
+* optionally an NVIDIA GPU; everything also runs on CPU, only slower
 
-#### System packages
-On Debian or Debian-derivatives, e.g. Ubuntu, the required packages should be part of the base installation 
-but can be installed using the default package manager if necessary with the following command:
+### Python dependencies
+
+`requirements.txt` is the single source of truth for the Python dependencies. Pick whichever of
+the following suits you — they all install the same set.
+
+#### venv + pip
+
 ```bash
-sudo apt install wget unzip md5sum
-```
-#### Python modules
-Furthermore, the following Python packages are needed:
-
-* pytorch
-* numpy (1.20.0 or newer)
-* numba (used in the Soft DTW implementation)
-* matplotlib
-* seaborn
-* gdown (to download pre-trained models)
-
-##### pip
-The Python dependencies can be installed with `pip` like so:
-```bash
-pip3 install -r requirements.txt
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
-##### conda
-In Anaconda (or Miniconda) environments the requirements can be installed like so:
+#### uv
+
 ```bash
-conda config --add channels conda-forge
-conda install --yes --file requirements_conda.txt
+uv venv
+source .venv/bin/activate
+uv pip install -r requirements.txt
 ```
+
+#### conda / mamba
+
+`environment.yml` deliberately contains no package list of its own; it provides the interpreter
+and installs everything from `requirements.txt`, so the two setups cannot drift apart.
+
+```bash
+conda env create -f environment.yml
+conda activate ml-rt
+```
+
+#### GPU builds of PyTorch
+
+The default wheels are CPU-only on macOS and CUDA-enabled on Linux. For a specific CUDA version,
+install `torch` first following the selector at <https://pytorch.org/get-started/locally/>, then
+install the remaining requirements.
 
 ### Training data download
 
-tba.
+The training data exceed GitHub's file size limit and are archived on Zenodo (DOI: *to be inserted*).
+The data set used throughout both papers is `053_data_set`:
+
+```bash
+cd ./data/053_data_set/
+sh ./get_data.sh
+```
+
+The script downloads the parameter array and the four profile arrays (H II, He II, He III and
+kinetic temperature; about 2.5 GB in total) and verifies their checksums.
 
 
 ## Running Inference
@@ -65,6 +83,46 @@ python3 inference.py
 By default, the script will create a plot using the default set parameters in the script. It can easily be adapted to 
 run inference with custom parameters. Furthermore, one can select what models to use, measure inference time, and more.
 The main function at the bottom of `inference.py` features a sample implementation. 
+
+## Reproducing the paper figures and tables
+
+Download the archived training runs first (`cd ./paper_data && bash ./production_runs.sh`).
+
+**Profile comparison figures and appendix parameter tables (both papers)** are regenerated from
+the runs in `paper_data/production_runs/` by:
+
+```bash
+cd ./etc/
+python regenerate_paper_figures.py --dry-run   # show what would be produced
+python regenerate_paper_figures.py             # write into ../paper_figures/
+```
+
+The script never writes into `paper_data/`; it stages each run in a temporary directory that
+points at the real data products. The sample selection is hard-coded; the comments at the top of
+the script explain why.
+
+**The inference test runs of paper 1** (the four parameter sets of its Table 4, compared with the
+corresponding STARDUST runs) are plotted by:
+
+```bash
+cd ./paper_data/MLP1_inference_paper1/
+python create_comparison_plot.py                 # 2x2 layout, as in the paper
+python create_comparison_plot.py --layout 4x1    # alternative stacked layout
+```
+
+**The loss function comparison of paper 1** is plotted by `optimisation_comparison.py` in
+`paper_data/MLP1_optimisation/` and `paper_data/MLP1_optimisation_small/`. **The inference figures
+of paper 2** are written by `src/inference.py` (see above), and the sources of the architecture
+diagrams are in `diagrams/`.
+
+**Timing.** The measurements behind the timing tables of both papers are stored in
+`paper_data/timing/`, together with a short description of how they were taken. They were
+produced by `etc/benchmark_epoch_times.py` (training time per epoch),
+`etc/inference_batch_sweep.py` (inference throughput and memory) and
+`etc/stardust_timing/run_stardust_timing.py` (cost of the radiative transfer code itself, which
+requires a compiled copy of [STARDUST](https://github.com/eor/STARDUST)). The SLURM job files in
+`etc/slurm/` and the container recipes in `apptainer/` show how these were run on a cluster;
+partition and module names in them are site-specific.
 
 ## Cite this repo / work
 tba.

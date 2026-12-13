@@ -12,6 +12,48 @@ from common.soft_dtw import SoftDTW as SoftDTW_CPU
 
 
 # -----------------------------------------------------------------
+# sample IDs used in figures and in the appendix parameter tables
+# -----------------------------------------------------------------
+def utils_make_sample_id(model_name, profile_type, sample_index):
+    """
+    Builds the label that identifies a single test set sample. The same label is
+    printed in the title of a profile plot and in the first column of the
+    corresponding parameter table in the paper appendix, e.g. 'MLP-H_0315'.
+
+    Change the format here and plots and tables stay in sync.
+
+    Args:
+        model_name: architecture, e.g. 'MLP1', 'CVAE1', 'CGAN', 'CMLP'. Trailing
+                    version digits are dropped, so 'MLP1' becomes 'MLP'.
+        profile_type: 'H', 'T', 'He_II', 'He_III', or 'C' for the coupled models
+        sample_index: index of the sample within the test set
+
+    Returns:
+        sample ID string
+    """
+
+    architecture = str(model_name).rstrip('0123456789') or str(model_name)
+    profile = str(profile_type).replace('_', '')
+
+    return '{:s}-{:s}_{:04d}'.format(architecture, profile, int(sample_index))
+
+
+def utils_sample_id_to_latex(sample_id):
+    """
+    Escapes a sample ID so it can be dropped into a LaTeX document. The IDs
+    contain an underscore, which has to be escaped outside of math mode.
+
+    Args:
+        sample_id: sample ID as built by utils_make_sample_id()
+
+    Returns:
+        LaTeX-safe string
+    """
+
+    return r'\texttt{%s}' % str(sample_id).replace('_', r'\_')
+
+
+# -----------------------------------------------------------------
 # functions to scale and re-scale parameters
 # -----------------------------------------------------------------
 # scale all parameters to [0,1]
@@ -307,7 +349,8 @@ def utils_get_user_param_limits(path_user_config='', file_name='user_config.ini'
             param_list[i] = param_list[i].split(',')
 
         # convert string array to float array and assign it back to it's key in dictionary
-        param_limits[key] = np.array(param_list).astype(np.float)
+        # (np.float was an alias for the built-in float and was removed in numpy 1.24)
+        param_limits[key] = np.array(param_list).astype(float)
 
     return param_limits
 
