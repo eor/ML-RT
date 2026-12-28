@@ -507,16 +507,12 @@ def inference_test_run_mlp():
 # -----------------------------------------------------------------
 #  functions for test runs - CMLP
 # -----------------------------------------------------------------
-def inference_test_run_cmlp():
+def inference_test_run_cmlp(pretrained_models_dir=osp.join('..', 'paper_data', PRETRAINED_MODELS_DIR)):
     """
     Example function to demonstrate how to use the fully trained CMLP with custom parameters.
 
     Returns nothing so far
     """
-
-    # CMLP test
-    cmlp_run_dir = './production_CMLP_MSE/run_2021_09_29__00_37_07/'
-    cmlp_model_file_name = 'best_model_C_1378_epochs.pth.tar'
 
     p = np.zeros((8))  # has to be 2D array because of BatchNorm
 
@@ -532,9 +528,8 @@ def inference_test_run_cmlp():
     p_2D = p.copy()
     p_2D = p_2D[np.newaxis, :]
 
-    output_cmlp, output_time_cmlp = inference_cmlp(cmlp_run_dir,
-                                                   cmlp_model_file_name,
-                                                   p_2D.copy(), 'H', measure_time=True)
+    output_cmlp, output_time_cmlp = inference_cmlp(p_2D.copy(), pretrained_models_dir,
+                                                   measure_time=True)
 
     if output_time_cmlp is not None:
         print('\tInference time for %s: %e ± %e ms\n' % ('CMLP',
@@ -795,7 +790,7 @@ def inference_estimate_number_density_ranges(pretrained_models_dir,
     constant_n_He_0 = 1.5e-8 # cm-3
 
     if pretrained_models_dir is None:
-        pretrained_models_dir = osp.join(paper_data_directory, PRETRAINED_MODELS_DIR)
+        pretrained_models_dir = osp.join('..', 'paper_data', PRETRAINED_MODELS_DIR)
 
     # convert input to 2D form
     p_2D = actual_parameters.copy()
@@ -803,7 +798,7 @@ def inference_estimate_number_density_ranges(pretrained_models_dir,
         p_2D = p_2D[np.newaxis, :]
 
     # run inference on the parameters
-    output_profiles, output_time = inference_cmlp(p_2D.copy(), 'C',
+    output_profiles, output_time = inference_cmlp(p_2D.copy(),
                                                   pretrained_models_dir,
                                                   measure_time=measure_time)
 
@@ -857,22 +852,26 @@ if __name__ == "__main__":
     models_to_use = ['MLP', 'CVAE', 'CGAN', 'LSTM', 'CMLP', 'CLSTM']
     pretrained_models_dir = osp.join(paper_data_directory, PRETRAINED_MODELS_DIR)
 
-    # inference_main(
-    #     paper_data_directory=paper_data_directory,
-    #     pretrained_models_dir=pretrained_models_dir,
-    #     models_to_use=models_to_use,
-    #     measure_time=False
-    # )
+    # Runs (1)-(3): compare all models with the corresponding STARDUST runs.
+    # Plots are written to paper_data/arch_comparison/inference_plots/.
+    inference_main(
+        paper_data_directory=paper_data_directory,
+        pretrained_models_dir=pretrained_models_dir,
+        models_to_use=models_to_use,
+        measure_time=False
+    )
 
     # Test inference for the MLP
     # inference_test_run_cmlp()
 
-    # inference_time_evolution(
-    #     paper_data_directory=paper_data_directory,
-    #     pretrained_models_dir=pretrained_models_dir,
-    #     models_to_use=models_to_use,
-    #     measure_time=False
-    # )
+    # Run (4): time evolution of a quasar-like source. Plots are written to
+    # the current directory.
+    inference_time_evolution(
+        paper_data_directory=paper_data_directory,
+        pretrained_models_dir=pretrained_models_dir,
+        models_to_use=models_to_use,
+        measure_time=False
+    )
 
     # To have a custom run without knowing actual profile
     # p = np.zeros((8))   # has to be 2D array because of BatchNorm

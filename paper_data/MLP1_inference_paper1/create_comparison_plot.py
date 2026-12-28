@@ -26,6 +26,7 @@ Usage:
 """
 
 import argparse
+import os
 import os.path as osp
 import sys
 
@@ -66,6 +67,7 @@ if __name__ == "__main__":
     parser.add_argument('--out_dir', default=HERE, help='where to write the figure')
     parser.add_argument('--file_type', default='pdf')
     args = parser.parse_args()
+    os.makedirs(args.out_dir, exist_ok=True)
 
     # 2x2: one column, near-square panels. 4x1: one column, wide stacked panels.
     aspect = 1.05 if args.layout == '2x2' else 3.0

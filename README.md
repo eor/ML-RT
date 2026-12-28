@@ -68,6 +68,29 @@ The script downloads the parameter array and the four profile arrays (H II, He I
 kinetic temperature; about 2.5 GB in total) and verifies their checksums.
 
 
+## Training
+
+Each architecture has its own training script in `src/`: `mlp.py`, `cvae.py`, `cgan.py`, `lstm.py`,
+`cmlp.py` and `clstm.py`. For example, to train the baseline MLP on the hydrogen ionization
+profiles with the settings of the production run used in the papers:
+
+```bash
+cd ./src/
+python3 mlp.py --data_dir ../data/053_data_set --profile_type H \
+    --n_epochs 2000 --batch_size 32 --lr 0.00015 --no-batch_norm --no-dropout --loss_type MSE
+```
+
+Every run creates a directory `output/run_<date>__<time>/` holding the configuration
+(`config.dict`, and `log` in plain text), the best model and the test set predictions
+(`data_products/`) and diagnostic plots (`plots/`). The split into training, validation and test
+set is seeded, so it is the same for every run.
+
+The run above takes about an hour on a single GPU. For a quick functional test set
+`--n_epochs 2 --testing_interval 1`, which finishes in about a minute on a laptop CPU. All options
+are listed by `--help`. The settings of every production run can be read from
+`paper_data/production_runs/<run>/log` once the archive has been downloaded (see below).
+
+
 ## Running Inference
 To run pretrained models with custom input, you will need to download the pretrained models first. To do this, 
 navigate to the `paper_data` directory via `cd ./paper_data` and run the `pretrained_models.sh` script:
@@ -80,13 +103,15 @@ which contains the run scripts, including `inference.py`:
 cd ./src/
 python3 inference.py
 ```
-By default, the script will create a plot using the default set parameters in the script. It can easily be adapted to 
+By default, the script compares all six architectures with the four STARDUST test runs stored in
+`paper_data/arch_comparison/SD_runs/`, which produces the inference figures of the second paper (a few
+seconds on a laptop CPU). It can easily be adapted to 
 run inference with custom parameters. Furthermore, one can select what models to use, measure inference time, and more.
 The main function at the bottom of `inference.py` features a sample implementation. 
 
 ## Reproducing the paper figures and tables
 
-Download the archived training runs first (`cd ./paper_data && bash ./production_runs.sh`).
+Download the archived training runs first (`cd ./paper_data && bash ./production_runs.sh`, 2.3 GB).
 
 **Profile comparison figures and appendix parameter tables (both papers)** are regenerated from
 the runs in `paper_data/production_runs/` by:
@@ -110,10 +135,12 @@ python create_comparison_plot.py                 # 2x2 layout, as in the paper
 python create_comparison_plot.py --layout 4x1    # alternative stacked layout
 ```
 
-**The loss function comparison of paper 1** is plotted by `optimisation_comparison.py` in
-`paper_data/MLP1_optimisation/` and `paper_data/MLP1_optimisation_small/`. **The inference figures
-of paper 2** are written by `src/inference.py` (see above), and the sources of the architecture
-diagrams are in `diagrams/`.
+**The loss function comparison of paper 1** is plotted by
+`paper_data/MLP1_optimisation/optimisation_comparison.py`. It reads the loss curves of the
+optimisation runs (`DTW_loss_H/`, `DTW_loss_T/`, `MSE_loss_H/`, `MSE_loss_T/`), which are too large
+for this repository and are fetched by `bash ./MLP1_optimisation_runs.sh` in `paper_data/`; the
+resulting figures are included here. **The inference figures of paper 2** are written by `python inference.py` in `src/` (see
+above), and the sources of the architecture diagrams are in `diagrams/`.
 
 **Timing.** The measurements behind the timing tables of both papers are stored in
 `paper_data/timing/`, together with a short description of how they were taken. They were

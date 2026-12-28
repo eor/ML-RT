@@ -20,3 +20,9 @@ tensorboard/*
 
 # Output of etc/regenerate_paper_figures.py
 paper_figures/
+
+# Downloaded archives (see README): training runs, trained models, optimisation runs
+paper_data/pretrained_models/
+paper_data/production_runs/
+paper_data/MLP1_optimisation/*_loss_*/
+paper_data/MLP1_optimisation_small/
